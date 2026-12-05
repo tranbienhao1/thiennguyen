@@ -1528,10 +1528,25 @@
         const applyBtn = item.querySelector('button');
         if (applyBtn) {
           applyBtn.addEventListener('click', () => {
-            if (typeof window !== 'undefined' && typeof window.applyAutoEqProfile === 'function') {
+            let appliedViaSelect = false;
+            if (select) {
+              select.value = p.id;
+              if (select.value === p.id && typeof select.dispatchEvent === 'function') {
+                try {
+                  select.dispatchEvent(new Event('change', { bubbles: true }));
+                } catch (_) {
+                  if (typeof document !== 'undefined' && typeof document.createEvent === 'function') {
+                    const ev = document.createEvent('Event');
+                    ev.initEvent('change', true, true);
+                    select.dispatchEvent(ev);
+                  }
+                }
+                appliedViaSelect = true;
+              }
+            }
+            if (!appliedViaSelect && typeof window !== 'undefined' && typeof window.applyAutoEqProfile === 'function') {
               window.applyAutoEqProfile(p.id, window.state);
             }
-            if (select) select.value = p.id;
             if (modal) modal.classList.add('hidden');
           });
         }

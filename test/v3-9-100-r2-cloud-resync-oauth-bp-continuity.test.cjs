@@ -332,7 +332,7 @@ describe('v3.9.100 R2: Cloud Resync, Background OAuth2 Refresh & Bit-Perfect Str
       playTrackSlice.includes('if (willUseNativeBp) abortStaleFullAudioUpgrades([state.preloadTrackId]);') &&
       playTrackSlice.includes('else abortStaleFullAudioUpgrades([track.id, state.preloadTrackId]);')
     );
-    assert.ok(playTrackSlice.includes('window.NocturneNative.acquireWakeLock') && playTrackSlice.includes('window.NocturneNative.requestAudioFocus'));
+    assert.ok(playTrackSlice.includes('window.NocturneNative.acquireWakeLock') && playTrackSlice.includes('window.NocturneNative.abandonAudioFocus') && !playTrackSlice.includes('window.NocturneNative.requestAudioFocus'));
     assert.ok(playTrackSlice.includes('state._bpCueEpoch ='));
 
     // DSD savePlaybackSession(true) & audio.load()

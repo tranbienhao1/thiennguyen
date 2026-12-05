@@ -80,25 +80,24 @@ async function uploadAsset(uploadUrl, token, filePath, assetName) {
 async function main() {
   const token = getGitToken();
   const repo = 'tranbienhao1/thiennguyen';
-  const tag = process.argv[2] || 'v3.9.104';
-  const name = process.argv[3] || `Nocturne ${tag} (Gapless Bit-Perfect & DSD Transitions, Doze FGS Continuity, Multi-Disc Album Merge, ReplayGain Parity & M3U8 Sync)`;
+  const tag = process.argv[2] || 'v3.9.105';
+  const name = process.argv[3] || `Nocturne ${tag} (P0 Play/Pause Matrix, AutoEQ/Crossfeed/Bit-Perfect Route Parity, Multi-Format .lrc & Embedded Lyrics, Album Art Cache-Busting & Offline Slice Prefetch)`;
   const notesFile = process.argv[4];
   const bodyText = (notesFile && fs.existsSync(notesFile))
     ? fs.readFileSync(notesFile, 'utf8')
-    : `### Nocturne ${tag} (versionCode 158) — Gapless Bit-Perfect & DSD Transitions, Doze FGS Survivability, Multi-Disc Album Merge, ReplayGain Parity & M3U8 Playlist Sync
+    : `### Nocturne ${tag} (versionCode 159) — P0 Play/Pause Matrix Across API 26–35+ & Web, EQ/AutoEQ/Crossfeed & Bit-Perfect Route Parity, Multi-Format Lyrics & Album Art Cache-Busting
 
-#### 1. R1: Android Old (API 26–30 / FiiO M11S / Chromium 74) & New (API 31–35+) Gapless Bit-Perfect, DSD-to-PCM & Doze Playback Service (\`MainActivity.java\`, \`NocturnePlaybackService.java\`, \`index.html\`)
-- Added \`BitPerfectAudioPlayer\` natural-EOS tail-frame drain (\`getPlaybackHeadPosition\`), clickless micro-ramp on seek/pause/format switches, 2-step USB DAC settle (\`55ms + 95ms\`), and API 26–30 \`INFO_OUTPUT_FORMAT_CHANGED\` synchronization.
-- Added bounded \`mTransitionHoldUntilElapsedMs\` EOS/handoff hold, \`stopBitPerfectPlaybackForHandoff()\`, and \`setPlaybackLoadingWakeLock()\` across \`MainActivity.java\` and \`NocturnePlaybackService.java\` so API 26–30 and API 31–35+ keep foreground service, \`WakeLock\`/\`WifiLock\`, and \`AudioFocus\` across consecutive tracks while fixing \`START_STICKY\` null-intent zombie notifications.
-- Hardened Web Audio \`Deck A <-> Deck B\` \`65ms\` deferred cleanup & \`0.07s\` lookahead, \`attachDeckEvents\` \`pause\`-on-\`ended\` guard, \`safeResumeAudioContext(350)\`, \`stopDsdWorker(false)\` ordering before \`setupAudio()\`, and \`fiio_\` DSD \`previousTrack.file\` release.
+#### 1. P0 Play/Pause Matrix Across Android API 26–35+ & Web (\`MainActivity.java\`, \`NocturnePlaybackService.java\`, \`index.html\`)
+- Fixed touch/ghost-click double-toggling across \`#play-button\`, \`#room-play\`, \`#mini-play\`, and \`#fullscreen-play-btn\` with document capture ghost guard, \`attachReliableTransportTap\` ordering, \`.footer-center-controls\` \`z-index: 30\` stacking, \`touch-action: manipulation\`, and responsive mobile breakpoint sidebar collapse on resize.
+- Enforced single native \`MediaSession\` ownership on Android hosts (clearing WebView \`navigator.mediaSession\`), eliminated \`AudioFocus\` self-stealing on Bit-Perfect -> Web Audio/DSD handoffs, added \`!isActive()\` + dead-\`AudioTrack\` recovery in \`BitPerfectAudioPlayer.resume()\`, deduplicated synthetic \`downTime <= 0L\` media keys with unified \`450ms\` transport throttling, and hardened \`NocturnePlaybackService\` across API 26–30 and API 31–35+.
 
-#### 2. R2: Cloud & Local/FiiO/SAF Multi-Disc Album Merge, ReplayGain Parity & Incremental M3U8 Sync (\`library-utils.js\`, \`library-tools.js\`, \`index.html\`)
-- Unified \`parseDiscSubfolderInfo\` and \`stripAlbumDiscSuffix\` to merge multi-disc subfolders (\`CD 1\`, \`CD 2\`, \`Disc A\`, \`Side 1\`, \`Vol. 1\`) and \`Various Artists\` compilations across Google Drive (\`googleFolderTree\`), OneDrive, and Local/FiiO SAF (\`decodeSafDocRelativePath\`).
-- Routed all M3U/M3U8 exports through \`exportPlaylistM3u8\` (never emitting \`blob:\`/\`data:\`/\`appassets\` URLs) and hardened \`matchPlaylistWithLibrary\` with SAF \`docId\` decoding, \`#EXTDISC:\` disambiguation, and folder/disc-conflict guards.
-- Fixed \`albumPeak\` selection in \`calculateDynamicReplayGain\`, \`formatReplayGain\` compatibility, per-deck \`deck.replayGain\` \`GainNode\` isolation across \`Deck A <-> Deck B\`, and strict unity gain (\`1.0\`) bypass via \`applyBitPerfectMode\`.
+#### 2. R1: AutoEQ Modal Dispatch, Crossfeed, Bit-Perfect Unity Bypass & USB/3.5mm/BT Route Settle (\`autoeq-cue.js\`, \`MainActivity.java\`, \`index.html\`)
+- Fixed AutoEQ modal Apply dispatch with Chromium 74 \`document.createEvent('Event')\` fallback and \`window.applyAutoEqProfile\` fallback.
+- Preserved volume \`0\` cleanly in \`applyBitPerfectMode\` with strict \`1.0\` unity bypass and intact \`state.crossfeedNodes.output.connect(state.context.destination)\`, updated suspended \`AudioContext\` filter/gain \`.value\` directly, throttled native seeks to \`75ms\`, bound \`STREAM_MUSIC\` volume control on API 26–30 and API 31–35+, and added \`45ms\` USB DAC settle retry in \`rebuildAudioTrackWith16BitFallback\`.
 
-#### 3. R3 & R4: Unit Tests, Live Chrome CDP E2E Group M & Release Parity (\`test/v3-9-104-*.test.cjs\`, \`live-chrome-play-pause-test.cjs\`)
-- Added \`test/v3-9-104-r1-gapless-dsd-doze-dac.test.cjs\`, \`test/v3-9-104-r2-multidisc-m3u-replaygain.test.cjs\`, \`test/v3-9-104-r3-e2e-compat-release.test.cjs\`, and Chrome CDP E2E Group M verifying multi-disc merge, ReplayGain Track/Album & Bit-Perfect Deck A/B switching, and M3U8 round-trip with \`0\` uncaught JS exceptions.
+#### 3. R2 & M3 Verification: Multi-Format \`.lrc\`/Embedded Lyrics, Album Art Cache-Busting, Offline Prefetch & Full Regression Parity (\`lyrics-utils.js\`, \`library-utils.js\`, \`MainActivity.java\`, \`index.html\`, \`test/v3-9-105-*.test.cjs\`)
+- Extended \`parseLrc\` with UTF-8 BOM, CR-only line endings, \`[offset:+/-ms]\` timestamp shifting/sorting, and re-entrant tag parsing; added SAF/sibling \`.lrc\`/\`.lyricsfile\`/\`.txt\`, FLAC Vorbis, MP4 \`©lyr\`, and ID3v2 SYLT/USLT extraction in \`MainActivity.java\`.
+- Added synchronous \`localStorage\` flush for forced/version-busted \`syncAlbumCoversImmediate\` updates, \`invalidateCloudTrackContent\` cloud re-sync purge (preserving manual/cloud-sidecar lyrics), offline \`< 2MB\` cached slice acceptance, and bounded prefetch backoff/yield controls verified across unit tests and live Chrome CDP E2E.
 
 #### Tệp đính kèm:
 - **Nocturne-Android.apk**`;

@@ -603,7 +603,9 @@
     .artist-link{color:#7675ed;cursor:pointer} .artist-link:hover{text-decoration:underline}
     .album-link{cursor:pointer} .album-link:hover{text-decoration:underline}
     #listening-room{background:#151515!important}
-    #player-footer .footer-center-controls{z-index:25;position:relative}
+    #player-footer .footer-center-controls{z-index:30;position:relative}
+    #player-footer .footer-player-row > .footer-center-controls { z-index: 30 !important; }
+    #play-button, #room-play, #mini-play, #fullscreen-play-btn { touch-action: manipulation !important; }
     #footer-telemetry-strip{z-index:15;position:relative;height:28px!important;min-height:28px!important;max-height:28px!important;padding:2px 20px!important;box-sizing:border-box!important}
     @media(min-width:1500px){#sidebar{flex-basis:300px}#collection-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
     @media(max-width:1023.98px){#app-shell{height:calc(100vh - 104px);height:calc(100dvh - 104px);min-height:360px}#sidebar{position:fixed;top:0;bottom:0;left:0;z-index:60;width:min(300px,86vw);height:100vh;max-height:100vh;height:100dvh;max-height:100dvh;transform:translateX(0)}body.sidebar-collapsed #sidebar{transform:translateX(-105%);opacity:0;pointer-events:none}body:not(.sidebar-collapsed) #sidebar{transform:translateX(0);opacity:1}#sidebar-toggle{display:grid}#content-col>header{min-height:58px;padding:0 16px!important}#home-view,#library-view{padding:30px 26px 46px}#home-heading{margin-bottom:46px;font-size:54px}#library-intro{margin:24px 0 36px}#collection-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:26px 18px}.roon-stat-grid{gap:12px}.roon-stat{min-height:112px;padding:16px}.roon-stat-value{font-size:29px}}
@@ -2141,13 +2143,13 @@
           <button id="favorite-button" class="hidden text-lg text-zinc-500 hover:text-pink-300 sm:block shrink-0 px-1" title="Yêu thích">♡</button>
           <button id="eq-button" class="hidden sm:inline-flex items-center gap-1 rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 text-xs font-medium text-violet-300 hover:text-white hover:bg-violet-500/20 hover:border-violet-400/50 transition shrink-0 whitespace-nowrap cursor-pointer z-20 shadow-sm" title="Bộ chỉnh âm Equalizer (Phím E)">EQ</button>
         </div>
-        <div class="footer-center-controls flex flex-col items-center justify-center flex-1 max-w-[620px] min-w-[280px] sm:min-w-[340px] mx-auto relative z-10 gap-1.5 px-2 pointer-events-none">
+        <div class="footer-center-controls flex flex-col items-center justify-center flex-1 max-w-[620px] min-w-[280px] sm:min-w-[340px] mx-auto relative z-30 gap-1.5 px-2 pointer-events-none">
           <div class="flex items-center justify-center gap-5 sm:gap-6 pointer-events-auto">
-            <button id="shuffle-button" class="text-sm text-zinc-400 hover:text-violet-300 transition p-1" title="Trộn bài">⤨</button>
-            <button id="previous-button" class="text-xl text-zinc-300 hover:text-white transition p-1" aria-label="Bài trước">‹</button>
-            <button id="play-button" class="grid h-10 w-10 place-items-center rounded-full bg-white text-zinc-950 transition hover:scale-105 shadow-md active:scale-95" aria-label="Phát">▶</button>
-            <button id="next-button" class="text-xl text-zinc-300 hover:text-white transition p-1" aria-label="Bài tiếp">›</button>
-            <button id="repeat-button" class="text-sm text-zinc-400 hover:text-violet-300 transition p-1" title="Lặp lại">↻</button>
+            <button id="shuffle-button" type="button" class="text-sm text-zinc-400 hover:text-violet-300 transition p-1" title="Trộn bài">⤨</button>
+            <button id="previous-button" type="button" class="text-xl text-zinc-300 hover:text-white transition p-1" aria-label="Bài trước">‹</button>
+            <button id="play-button" type="button" class="grid h-10 w-10 place-items-center rounded-full bg-white text-zinc-950 transition hover:scale-105 shadow-md active:scale-95" aria-label="Phát">▶</button>
+            <button id="next-button" type="button" class="text-xl text-zinc-300 hover:text-white transition p-1" aria-label="Bài tiếp">›</button>
+            <button id="repeat-button" type="button" class="text-sm text-zinc-400 hover:text-violet-300 transition p-1" title="Lặp lại">↻</button>
             <button id="ab-loop-btn" class="rounded border border-white/10 px-1.5 py-0.5 text-[10px] font-mono text-zinc-400 hover:text-amber-300 hover:border-amber-400/40 transition" title="Lặp đoạn A-B cho Audiophile test tai nghe (Phím A)">A-B</button>
             <button id="speed-btn" class="rounded border border-white/10 px-1.5 py-0.5 text-[10px] font-mono text-zinc-400 hover:text-cyan-300 hover:border-cyan-400/40 transition" title="Tốc độ phát (0.75x – 2.0x)">1.0x</button>
           </div>
@@ -2372,7 +2374,7 @@
       <section id="fiio-dap-section" class="mt-4 rounded-2xl border border-amber-400/30 bg-amber-400/[.03] p-4">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-medium text-amber-200">Máy nghe nhạc FiiO DAP &amp; Android</h3>
-          <span id="fiio-dap-badge" class="rounded border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[9px] font-mono text-amber-300">FiiO M11S · v3.9.104</span>
+          <span id="fiio-dap-badge" class="rounded border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[9px] font-mono text-amber-300">FiiO M11S · v3.9.105</span>
         </div>
         <p class="mt-1 text-[10px] leading-4 text-zinc-400">Tối ưu hóa phần cứng FiiO M11S (Snapdragon 660, Dual ES9038Q2M DAC), quét thẻ nhớ MicroSD tốc độ cao và đồng bộ thông báo Android Lockscreen.</p>
         <div class="mt-3 flex flex-wrap gap-2">
@@ -3913,6 +3915,9 @@
       if (typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.setPlaybackLoadingWakeLock === 'function') {
         try { window.NocturneNative.setPlaybackLoadingWakeLock(holdWake); } catch (_) {}
       }
+      if (loading && typeof pauseOfflineQueuePrefetch === 'function') {
+        pauseOfflineQueuePrefetch('playback_loading');
+      }
       if (playbackLoadingTimeout) {
         clearTimeout(playbackLoadingTimeout);
         playbackLoadingTimeout = null;
@@ -3926,10 +3931,12 @@
               try { window.NocturneNative.setPlaybackLoadingWakeLock(stillDecodingDsd); } catch (_) {}
             }
             runCloudMetadataQueue();
+            if (typeof resumeOfflineQueuePrefetch === 'function') resumeOfflineQueuePrefetch();
           }
         }, 8000);
       } else {
         runCloudMetadataQueue();
+        if (typeof resumeOfflineQueuePrefetch === 'function') resumeOfflineQueuePrefetch();
       }
     }
     let cloudMetadataPausedUntil = 0;
@@ -4352,9 +4359,11 @@
         if (tags.duration > 0) track.duration = tags.duration;
         if (tags.metadataPointer > 0) track.dsfMetadataPointer = tags.metadataPointer;
         if (tags.lyrics) track.lyricsText = tags.lyrics;
+        if (tags.lyrics && (!track.lyricsSource || track.lyricsSource === 'cloud-tags')) track.lyricsSource = 'cloud-tags';
         if (tags.format === 'ALAC' && (!track.format || track.format === 'M4A')) track.format = 'ALAC';
         if (tags.format === 'DSF' && (!track.format || track.format === 'DSF')) { track.format = 'DSF'; track.isDsd = true; }
         if (!cover && typeof tags.cover === 'string' && tags.cover.startsWith('data:image')) cover = tags.cover;
+        const wasCoverInvalidated = Boolean(track._coverInvalidated);
         if (cover) {
           track.cover = await normalizeCoverImage(cover);
           track.hasEmbeddedCover = Boolean(track.cover);
@@ -4365,7 +4374,11 @@
         }
         if (track._cloudSourceCleared) return;
         if (track.cover) {
-          if (typeof syncAlbumCoversImmediate === 'function') syncAlbumCoversImmediate(track.cover, track);
+          if (typeof syncAlbumCoversImmediate === 'function') {
+            if (wasCoverInvalidated) syncAlbumCoversImmediate(track.cover, track, { force: true });
+            else syncAlbumCoversImmediate(track.cover, track);
+          }
+          delete track._coverInvalidated;
           const aKey = (typeof library !== 'undefined' && typeof library.buildAlbumKey === 'function') ? library.buildAlbumKey(track) : (track.album || '');
           if (typeof broadcastCoverUpdate === 'function') broadcastCoverUpdate(aKey, track.cover, [track.id]);
         } else {
@@ -4376,7 +4389,11 @@
               : null);
           if (resolved) {
             track.cover = resolved;
-            if (typeof syncAlbumCoversImmediate === 'function') syncAlbumCoversImmediate(resolved, track);
+            if (typeof syncAlbumCoversImmediate === 'function') {
+              if (wasCoverInvalidated) syncAlbumCoversImmediate(resolved, track, { force: true });
+              else syncAlbumCoversImmediate(resolved, track);
+            }
+            delete track._coverInvalidated;
             const aKey = (typeof library !== 'undefined' && typeof library.buildAlbumKey === 'function') ? library.buildAlbumKey(track) : (track.album || '');
             if (typeof broadcastCoverUpdate === 'function') broadcastCoverUpdate(aKey, resolved, [track.id]);
           }
@@ -4385,11 +4402,16 @@
         changed = true;
       }
       if (!track.cover && shouldFetchImage && imageResult.status === 'fulfilled' && imageResult.value) {
+        const wasCoverInvalidatedImg = Boolean(track._coverInvalidated);
         track.cover = await normalizeCoverImage(imageResult.value);
         if (track._cloudSourceCleared) return;
         if (track.cover) {
           if (!track.hasEmbeddedCover) track.hasEmbeddedCover = false;
-          if (typeof syncAlbumCoversImmediate === 'function') syncAlbumCoversImmediate(track.cover, track);
+          if (typeof syncAlbumCoversImmediate === 'function') {
+            if (wasCoverInvalidatedImg) syncAlbumCoversImmediate(track.cover, track, { force: true });
+            else syncAlbumCoversImmediate(track.cover, track);
+          }
+          delete track._coverInvalidated;
           const aKey = (typeof library !== 'undefined' && typeof library.buildAlbumKey === 'function') ? library.buildAlbumKey(track) : (track.album || '');
           if (typeof broadcastCoverUpdate === 'function') broadcastCoverUpdate(aKey, track.cover, [track.id]);
         }
@@ -4560,6 +4582,7 @@
     }
 
     function applyBitPerfectMode(enabled) {
+      const wasBitPerfect = Boolean(state.bitPerfectEnabled);
       state.bitPerfectEnabled = Boolean(enabled);
       try {
         if (typeof localStorage !== 'undefined') {
@@ -4586,6 +4609,13 @@
       if (state.bitPerfectEnabled) {
         // Pure Direct DSP Bypass: in Bit-Perfect mode, bypass EQ nodes, crossfeed nodes, tone controls, dynamic compression and limiter; route source directly to state.context.destination with unity gain (gain 1.0).
         // In Bit-Perfect mode, maintain volume at unity gain (1.0 / 0 dB) to prevent software digital bit reduction, deferring volume to the external DAC / hardware.
+        if (!wasBitPerfect) {
+          const curVolEl = $('volume');
+          if (curVolEl && curVolEl.value !== '' && curVolEl.value != null) {
+            const parsedVol = Number(curVolEl.value);
+            if (Number.isFinite(parsedVol)) state._bpSavedVolume = parsedVol;
+          }
+        }
         if (typeof setGain === 'function') setGain(100);
         if (!state.isNativeBitPerfectPlaying && typeof audio !== 'undefined' && audio && audio.src && !audio.paused && !audio.ended && !(typeof isSilentUnlockSrc === 'function' && isSilentUnlockSrc(audio))) {
           const curBpTrack = Array.isArray(state.tracks) ? state.tracks.find(t => t && String(t.id) === String(state.currentId)) : null;
@@ -4604,7 +4634,12 @@
             state.crossfeedNodes.output.connect(state.context.destination);
           } catch (_) {}
         }
-        const volVal = $('volume') ? $('volume').value : 80;
+        if (state.toneNodes) state.toneNodes._routedToTone = false;
+        if (typeof applyToneControls === 'function') applyToneControls();
+        const volEl = $('volume');
+        const hasSavedBpVol = (state._bpSavedVolume != null && Number.isFinite(Number(state._bpSavedVolume)));
+        const volVal = hasSavedBpVol ? state._bpSavedVolume : (volEl ? volEl.value : 80);
+        state._bpSavedVolume = null;
         if (typeof setGain === 'function') setGain(volVal);
         if (state.isNativeBitPerfectPlaying) {
           const wasBpPaused = Boolean(state.isNativeBitPerfectPaused);
@@ -4618,6 +4653,9 @@
               window.NocturneNative.stopBitPerfectPlaybackForHandoff();
             } else if (typeof window.NocturneNative.stopBitPerfectPlayback === 'function') {
               window.NocturneNative.stopBitPerfectPlayback();
+            }
+            if (typeof window.NocturneNative.abandonAudioFocus === 'function') {
+              try { window.NocturneNative.abandonAudioFocus(); } catch (_) {}
             }
           }
           state.isNativeBitPerfectPlaying = false;
@@ -4640,6 +4678,22 @@
 
       if (state.context && typeof rebuildAudioRoutes === 'function') {
         rebuildAudioRoutes();
+        if (state.context.state === 'suspended') {
+          const bpOn = Boolean(state.bitPerfectEnabled);
+          const eqChkBp = $('eq-enabled');
+          const eqOnBp = !bpOn && Boolean(eqChkBp && eqChkBp.checked);
+          const phaseBp = bpOn ? 1 : (state.phaseInvert ? -1 : 1);
+          const maxBoostBp = Array.isArray(state.bands) ? state.bands.reduce((m, b) => Math.max(m, (b && Number(b.gain)) || 0), 0) : 0;
+          const preampElBp = $('eq-preamp');
+          const effPreampBp = Math.max(-60, Math.min(0, -maxBoostBp + (Number(preampElBp ? preampElBp.value : 0) || 0)));
+          const preampTargetBp = bpOn ? 0 : (eqOnBp ? phaseBp * Math.pow(10, effPreampBp / 20) : 0);
+          const directTargetBp = bpOn ? 1.0 : (eqOnBp ? 0 : phaseBp * 1);
+          [state.deckA, state.deckB].filter(Boolean).forEach(deck => {
+            if (deck.preamp && deck.preamp.gain) deck.preamp.gain.value = preampTargetBp;
+            if (deck.direct && deck.direct.gain) deck.direct.gain.value = directTargetBp;
+            if (bpOn && deck.replayGain && deck.replayGain.gain) deck.replayGain.gain.value = 1.0;
+          });
+        }
       }
 
       const cur = Array.isArray(state.tracks) ? state.tracks.find(t => t && t.id === state.currentId) : null;
@@ -5028,10 +5082,14 @@
         const isAndroidNativeBpState = Boolean(
           typeof window !== 'undefined' &&
           (window.isNativeAndroid || (window.NocturneNative && typeof window.NocturneNative.isNativeAndroid === 'function' && window.NocturneNative.isNativeAndroid())) &&
-          window.NocturneNative &&
-          (state.isNativeBitPerfectPlaying || state.isNativeBitPerfectPaused)
+          window.NocturneNative
         );
-        if (!isAndroidNativeBpState && typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+        if (isAndroidNativeBpState && typeof navigator !== 'undefined' && 'mediaSession' in navigator && navigator.mediaSession) {
+          try {
+            if (navigator.mediaSession.metadata) navigator.mediaSession.metadata = null;
+            if (navigator.mediaSession.playbackState !== 'none') navigator.mediaSession.playbackState = 'none';
+          } catch (_) {}
+        } else if (!isAndroidNativeBpState && typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
           try { navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'paused'; } catch (_) {}
         }
         if (typeof updatePositionState === 'function') updatePositionState(true);
@@ -5560,6 +5618,8 @@
 
     function syncAlbumCoversImmediate(cover, track) {
       if (!track) return;
+      const opts = (arguments.length > 2 && arguments[2] && typeof arguments[2] === 'object') ? arguments[2] : null;
+      const forceUpdate = Boolean(opts && opts.force === true);
       const key = (typeof library !== 'undefined' && typeof library.buildAlbumKey === 'function')
         ? library.buildAlbumKey(track)
         : null;
@@ -5574,8 +5634,26 @@
       }
       if (!targetCover || targetCover === '♫') return;
 
+      const extractCovVer = function (u) {
+        const m = String(u || '').match(/[?&](?:v|_r|r)=([^&]+)/);
+        return m ? m[1] : '';
+      };
       const currentCover = state.albumCovers.get(key);
-      if (!currentCover || targetCover.length > currentCover.length) {
+      const isLocalCoverPair = Boolean(
+        currentCover && targetCover &&
+        String(currentCover).indexOf('/local-cover?') !== -1 &&
+        String(targetCover).indexOf('/local-cover?') !== -1
+      );
+      const isVersionBusted = Boolean(
+        isLocalCoverPair &&
+        currentCover !== targetCover &&
+        extractCovVer(currentCover) !== extractCovVer(targetCover)
+      );
+      const isBetterCover = (typeof library !== 'undefined' && library && typeof library.isBetterCover === 'function')
+        ? Boolean(library.isBetterCover(targetCover, currentCover))
+        : false;
+      const shouldOverwriteMap = !currentCover || forceUpdate || isVersionBusted || isBetterCover || targetCover.length > currentCover.length;
+      if (shouldOverwriteMap) {
         if (state.albumCovers.has(key)) state.albumCovers.delete(key);
         state.albumCovers.set(key, targetCover);
         if (currentCover && currentCover !== targetCover && typeof releaseOrphanedCoverBlobUrl === 'function') {
@@ -5592,20 +5670,33 @@
           }
         }
         saveAlbumCoversCache();
+        if (forceUpdate || isVersionBusted) saveAlbumCoversCache(true);
       }
 
-      if (!track.cover || track.cover === '♫') track.cover = targetCover;
+      if (forceUpdate || isVersionBusted || !track.cover || track.cover === '♫') track.cover = targetCover;
 
+      const replacedBlobCovers = [];
       if (Array.isArray(state.tracks)) {
         for (const sibling of state.tracks) {
-          if (sibling && (!sibling.cover || sibling.cover === '♫')) {
-            const sibKey = (typeof library !== 'undefined' && typeof library.buildAlbumKey === 'function')
-              ? library.buildAlbumKey(sibling)
-              : null;
-            if (sibKey === key) {
-              sibling.cover = targetCover;
+          if (!sibling) continue;
+          const sibKey = (typeof library !== 'undefined' && typeof library.buildAlbumKey === 'function')
+            ? library.buildAlbumKey(sibling)
+            : null;
+          if (sibKey !== key) continue;
+          const shouldUpdateSibling = !sibling.cover || sibling.cover === '♫' ||
+            (forceUpdate && sibling.hasEmbeddedCover !== true) ||
+            ((forceUpdate || isVersionBusted) && currentCover && sibling.cover === currentCover);
+          if (shouldUpdateSibling && sibling.cover !== targetCover) {
+            if (sibling.cover && String(sibling.cover).indexOf('blob:') === 0) {
+              replacedBlobCovers.push(sibling.cover);
             }
+            sibling.cover = targetCover;
           }
+        }
+      }
+      for (let rbi = 0; rbi < replacedBlobCovers.length; rbi++) {
+        if (typeof releaseOrphanedCoverBlobUrl === 'function') {
+          releaseOrphanedCoverBlobUrl(replacedBlobCovers[rbi], targetCover);
         }
       }
     }
@@ -7085,7 +7176,66 @@
       track.sliceEndedEarly = false;
       track.metadataLoaded = false;
       track._replayGainChecked = false;
+      const prevCover = track.cover;
       track.hasEmbeddedCover = false;
+      track.cover = '';
+      delete track.thumbnailUrl;
+      track._coverInvalidated = true;
+      if (prevCover && prevCover !== '♫') {
+        if (typeof state !== 'undefined' && state && state.albumCovers && typeof library !== 'undefined' && library && typeof library.buildAlbumKey === 'function') {
+          const ak = library.buildAlbumKey(track);
+          if (ak && state.albumCovers.get(ak) === prevCover) {
+            const hasOther = Array.isArray(state.tracks) && state.tracks.some(o => o && o !== track && !o._coverInvalidated && o.cover && o.cover !== '♫' && o.cover === prevCover && library.buildAlbumKey(o) === ak);
+            if (!hasOther) {
+              state.albumCovers.delete(ak);
+              if (typeof saveAlbumCoversCache === 'function') saveAlbumCoversCache();
+            }
+          }
+        }
+        if (typeof releaseOrphanedCoverBlobUrl === 'function') releaseOrphanedCoverBlobUrl(prevCover, null);
+      }
+      const prevLyricsFp = track.audioFingerprint || track.fingerprint || '';
+      delete track.audioFingerprint;
+      delete track.fingerprint;
+      const isPreservedCloudLyrics = Boolean(
+        track.lyricsSource === 'manual' ||
+        track.lyricsSource === 'cloud-sidecar' ||
+        (track.lyricsVaultEntry && (track.lyricsVaultEntry.source === 'manual' || track.lyricsVaultEntry.source === 'cloud-sidecar'))
+      );
+      if (!isPreservedCloudLyrics) {
+        const vaultKeyFromEntry = (track.lyricsVaultEntry && track.lyricsVaultEntry.key) ? track.lyricsVaultEntry.key : '';
+        track.lyricsText = '';
+        track.lyricsSource = '';
+        track.lyricsVaultEntry = null;
+        if (track.id && typeof localStorage !== 'undefined' && typeof localStorage.removeItem === 'function') {
+          try {
+            localStorage.removeItem('nocturne-lyrics-vault-' + track.id);
+            localStorage.removeItem('nocturne-lyrics-' + track.id);
+          } catch (_) {}
+        }
+        const idbKeys = [];
+        [prevLyricsFp, vaultKeyFromEntry, track.id, track.cloudId].forEach(k => {
+          if (k && idbKeys.indexOf(k) === -1) idbKeys.push(k);
+        });
+        if (idbKeys.length) {
+          if (typeof idbDelete === 'function') {
+            for (let ki = 0; ki < idbKeys.length; ki++) {
+              try { Promise.resolve(idbDelete('lyrics', idbKeys[ki])).catch(() => {}); } catch (_) {}
+            }
+          }
+          const lrcClient = (typeof window !== 'undefined' && window.LrclibClient) ? window.LrclibClient : (typeof LrclibClient !== 'undefined' ? LrclibClient : null);
+          if (lrcClient && typeof lrcClient.openLyricsVault === 'function') {
+            Promise.resolve(lrcClient.openLyricsVault()).then(db => {
+              if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('lyrics')) return;
+              const tx = db.transaction('lyrics', 'readwrite');
+              const store = tx.objectStore('lyrics');
+              for (let ki = 0; ki < idbKeys.length; ki++) {
+                try { store.delete(idbKeys[ki]); } catch (_) {}
+              }
+            }).catch(() => {});
+          }
+        }
+      }
       delete track.replayGainTrackGain;
       delete track.replayGainTrackPeak;
       delete track.replayGainAlbumGain;
@@ -7772,8 +7922,26 @@
           // guard 'ended'/'error' dùng cờ này để toast rõ lý do rồi mới
           // chuyển bài, thay vì nhảy im lặng sang bài kế.
           track.fullAudioError = error;
-          if (track.firstSlicePlayback && !track.fullAudioUrl && (track.id === state.currentId || (audio && audio.src === new URL(sliceUrl, location.href).href))) {
-            track._pendingSliceUpgrade = { sliceUrl, url, options, provider, failedAt: Date.now() };
+          const sliceAbsHref = new URL(sliceUrl, location.href).href;
+          const isCurTarget = (track.id === state.currentId || (audio && audio.src === sliceAbsHref));
+          const isStandbyTarget = (track.id === state.preloadTrackId || (typeof standbyAudio !== 'undefined' && standbyAudio && standbyAudio.src === sliceAbsHref));
+          if (track.firstSlicePlayback && !track.fullAudioUrl && (isCurTarget || isStandbyTarget)) {
+            const prevRetryAttempts = Number(options && options._upgradeRetryCount) || 0;
+            track._pendingSliceUpgrade = { sliceUrl, url, options, provider, failedAt: Date.now(), attempts: prevRetryAttempts };
+            if (!isCurTarget && isStandbyTarget && prevRetryAttempts < 2 &&
+                typeof library !== 'undefined' && library && typeof library.isFetchAudioRetryable === 'function' && library.isFetchAudioRetryable(error) &&
+                (typeof navigator === 'undefined' || navigator.onLine !== false) &&
+                (typeof document === 'undefined' || !document.hidden) &&
+                typeof setTimeout === 'function') {
+              if (track._standbySliceRetryTimer && typeof clearTimeout === 'function') clearTimeout(track._standbySliceRetryTimer);
+              const retryWaitMs = (typeof library.computePrefetchBackoffDelayMs === 'function')
+                ? library.computePrefetchBackoffDelayMs(prevRetryAttempts + 1, error && error.retryAfterMs)
+                : (prevRetryAttempts === 0 ? 1500 : 3500);
+              track._standbySliceRetryTimer = setTimeout(() => {
+                track._standbySliceRetryTimer = null;
+                if (typeof retryPendingStandbySliceUpgrade === 'function') retryPendingStandbySliceUpgrade().catch(() => {});
+              }, retryWaitMs);
+            }
           }
           throw error;
         }
@@ -7901,6 +8069,11 @@
           track.firstSlicePlayback = false;
           track.lastSlicePosition = null;
           track.fullAudioUrl = null;
+          track._pendingSliceUpgrade = null;
+          if (track._standbySliceRetryTimer && typeof clearTimeout === 'function') {
+            clearTimeout(track._standbySliceRetryTimer);
+            track._standbySliceRetryTimer = null;
+          }
         }
         if (track.url === sliceUrl) track.url = fullUrl;
         if (![audio, standbyAudio].some(element => element.src === sliceAbsoluteUrl)) releaseTrackUrl(sliceUrl);
@@ -7990,7 +8163,8 @@
               if (typeof deleteCachedFirstSlice === 'function') deleteCachedFirstSlice(track);
             } else {
               const isLargeLossless = Number(track.size) > 4 * 1024 * 1024 && /^(flac|wav|aiff|aif|alac|m4a|ape|wv)$/i.test(String(track.format || ''));
-              const cachedSliceTooSmall = Boolean(isLargeLossless && cachedSlice && cachedSlice.size > 0 && cachedSlice.size < 2 * 1024 * 1024 && cachedSlice.size < Number(track.size));
+              const isOfflineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+              const cachedSliceTooSmall = Boolean(!isOfflineNow && isLargeLossless && cachedSlice && cachedSlice.size > 0 && cachedSlice.size < 2 * 1024 * 1024 && cachedSlice.size < Number(track.size));
               if (cachedSlice && !cachedSliceTooSmall) {
                 const sliceBlob = library.normalizeAudioBlob(cachedSlice, track.name || `${track.title}.${String(track.format || '').toLowerCase()}`, cachedSlice.type);
                 const sliceUrl = URL.createObjectURL(sliceBlob);
@@ -8057,7 +8231,11 @@
             track.lastSlicePosition = null;
             state.objectUrls.add(sliceUrl);
             if (firstSlice.complete) finishCloudMetadataInBackground(track, sliceBlob);
-            else { cacheFirstSlice(track, sliceBlob, firstSlice.totalBytes); upgradeSliceToFullAudio(track, sliceUrl, url, options, provider).catch(error => console.warn('Could not finish downloading the full audio file in the background:', error.message || error)); }
+            else {
+              const sliceCacheLimit = wantInitialSlice ? Math.max(library.FIRST_SLICE_BYTES, wantInitialSlice) : (4 * 1024 * 1024);
+              cacheFirstSlice(track, sliceBlob, firstSlice.totalBytes, sliceCacheLimit);
+              upgradeSliceToFullAudio(track, sliceUrl, url, options, provider).catch(error => console.warn('Could not finish downloading the full audio file in the background:', error.message || error));
+            }
             return sliceUrl;
           }
         } catch (error) {
@@ -10730,7 +10908,7 @@
           const prevCov = current.cover;
           current.cover = exFolderCover;
           current.hasEmbeddedCover = false;
-          if (typeof syncAlbumCoversImmediate === 'function') syncAlbumCoversImmediate(exFolderCover, current);
+          if (typeof syncAlbumCoversImmediate === 'function') syncAlbumCoversImmediate(exFolderCover, current, { force: true });
           if (prevCov && prevCov !== exFolderCover && typeof releaseOrphanedCoverBlobUrl === 'function') releaseOrphanedCoverBlobUrl(prevCov, exFolderCover);
         }
       } else if (!exFolderCover && current.hasEmbeddedCover !== true && current.cover) {
@@ -10756,15 +10934,36 @@
         if (exFolderCover && current.hasEmbeddedCover !== true && current.cover !== exFolderCover) {
           current.cover = exFolderCover;
           current.hasEmbeddedCover = false;
+          if (typeof syncAlbumCoversImmediate === 'function') syncAlbumCoversImmediate(exFolderCover, current, { force: true });
         }
       } else if (exLrcFile && (!current.lyricsText || current.lyricsSource === 'local-sidecar' || current.lyricsSource === 'sidecar')) {
         try {
           const lrcTxt = (typeof readLocalTextFileAuto === 'function') ? await readLocalTextFileAuto(exLrcFile) : await exLrcFile.text();
-          if (lrcTxt) { current.lyricsText = lrcTxt; current.lyricsSource = 'local-sidecar'; }
+          if (lrcTxt) {
+            current.lyricsText = lrcTxt;
+            current.lyricsSource = 'local-sidecar';
+            current.lyricsVaultEntry = null;
+            if (current.id && typeof localStorage !== 'undefined' && typeof localStorage.removeItem === 'function') {
+              try {
+                localStorage.removeItem('nocturne-lyrics-vault-' + current.id);
+                localStorage.removeItem('nocturne-lyrics-' + current.id);
+              } catch (_) {}
+            }
+            if (typeof state !== 'undefined' && state && current.id === state.currentId && typeof renderLyrics === 'function') {
+              renderLyrics(lrcTxt, { source: 'local-sidecar', isSynced: /\[\d{1,2}:\d{2}/.test(lrcTxt), matchScore: 100 });
+            }
+          }
         } catch (_) {}
       } else if (!exLrcFile && (current.lyricsSource === 'local-sidecar' || current.lyricsSource === 'sidecar')) {
         current.lyricsText = '';
         current.lyricsSource = '';
+        current.lyricsVaultEntry = null;
+        if (current.id && typeof localStorage !== 'undefined' && typeof localStorage.removeItem === 'function') {
+          try {
+            localStorage.removeItem('nocturne-lyrics-vault-' + current.id);
+            localStorage.removeItem('nocturne-lyrics-' + current.id);
+          } catch (_) {}
+        }
       }
     }
     function buildLocalTrackByRelPathMap(nfc) {
@@ -11397,29 +11596,59 @@
           if (technical.replayGainAlbumPeak !== undefined) current.replayGainAlbumPeak = technical.replayGainAlbumPeak;
         }
       }
+      delete current.audioFingerprint;
+      delete current.fingerprint;
+      const purgeModifiedTrackLyricsVault = function (tid) {
+        if (!tid || typeof localStorage === 'undefined' || typeof localStorage.removeItem !== 'function') return;
+        try {
+          localStorage.removeItem('nocturne-lyrics-vault-' + tid);
+          localStorage.removeItem('nocturne-lyrics-' + tid);
+        } catch (_) {}
+      };
       if (lrcFile) {
         try {
           const lrcTxt = (typeof readLocalTextFileAuto === 'function') ? await readLocalTextFileAuto(lrcFile) : await lrcFile.text();
           if (lrcTxt) {
             current.lyricsText = lrcTxt;
             current.lyricsSource = 'local-sidecar';
+            current.lyricsVaultEntry = null;
+            purgeModifiedTrackLyricsVault(current.id);
           }
         } catch (_) {}
       } else if ((tags && tags.lyrics) || (technical && technical.lyrics)) {
         current.lyricsText = (tags && tags.lyrics) || (technical && technical.lyrics) || '';
         current.lyricsSource = 'local-tags';
-      } else if (current.lyricsSource === 'local-sidecar' || current.lyricsSource === 'sidecar') {
+        current.lyricsVaultEntry = null;
+        purgeModifiedTrackLyricsVault(current.id);
+      } else if (current.lyricsSource !== 'manual') {
         current.lyricsText = '';
         current.lyricsSource = '';
+        current.lyricsVaultEntry = null;
+        purgeModifiedTrackLyricsVault(current.id);
       }
+      const prevCov = current.cover;
       const rawCover = (tags && tags.cover) || (technical && technical.cover);
       current.hasEmbeddedCover = Boolean(rawCover);
       if (rawCover) {
         const normCover = await normalizeCoverImage(rawCover);
         if (normCover) {
           current.cover = normCover;
-          if (typeof syncAlbumCoversImmediate === 'function') syncAlbumCoversImmediate(normCover, current);
+          if (typeof syncAlbumCoversImmediate === 'function') syncAlbumCoversImmediate(normCover, current, { force: true });
+          if (prevCov && prevCov !== normCover && typeof releaseOrphanedCoverBlobUrl === 'function') releaseOrphanedCoverBlobUrl(prevCov, normCover);
         }
+      } else if (prevCov) {
+        current.cover = null;
+        if (typeof state !== 'undefined' && state && state.albumCovers && typeof library !== 'undefined' && library && typeof library.buildAlbumKey === 'function') {
+          const ak = library.buildAlbumKey(current);
+          if (ak && state.albumCovers.get(ak) === prevCov) {
+            const hasOther = Array.isArray(state.tracks) && state.tracks.some(o => o && o !== current && o.cover && o.cover !== '♫' && o.cover === prevCov && library.buildAlbumKey(o) === ak);
+            if (!hasOther) {
+              state.albumCovers.delete(ak);
+              if (typeof saveAlbumCoversCache === 'function') saveAlbumCoversCache();
+            }
+          }
+        }
+        if (typeof releaseOrphanedCoverBlobUrl === 'function') releaseOrphanedCoverBlobUrl(prevCov, null);
       }
       writeLocalFileMetaCache(file, current, Boolean(rawCover));
       if (typeof scheduleTrackRender === 'function') scheduleTrackRender();
@@ -12925,32 +13154,53 @@
         ? library.calculateCombinedEqCurve(state.bands, undefined, sampleRate)
         : null;
       const maxBoost = state.bands.reduce((max, band) => Math.max(max, band.gain), 0);
-      const effectivePreamp = Math.max(-60, Math.min(0, -maxBoost + (Number($('eq-preamp').value) || 0)));
-      $('eq-headroom').textContent = `Preamp ${effectivePreamp.toFixed(1)} dB (boost max ${maxBoost.toFixed(1)} dB)`;
-      $('eq-headroom').className = `text-[10px] tabular-nums ${effectivePreamp < 0 ? 'text-amber-300' : 'text-emerald-300'}`;
+      const preampEl = $('eq-preamp');
+      const preampTrim = preampEl ? (Number(preampEl.value) || 0) : 0;
+      const effectivePreamp = Math.max(-60, Math.min(0, -maxBoost + preampTrim));
+      const headroomEl = $('eq-headroom');
+      if (headroomEl) {
+        headroomEl.textContent = `Preamp ${effectivePreamp.toFixed(1)} dB (boost max ${maxBoost.toFixed(1)} dB)`;
+        headroomEl.className = `text-[10px] tabular-nums ${effectivePreamp < 0 ? 'text-amber-300' : 'text-emerald-300'}`;
+      }
       const curveEl = $('eq-curve-detail');
       if (curveEl && combinedCurve && typeof library.formatEqCurveSummary === 'function') {
         curveEl.textContent = library.formatEqCurveSummary(combinedCurve);
       }
       if (!state.context) return;
       if (state.deckA && state.deckA.filters.length !== state.bands.length) rebuildAudioRoutes();
+      const now = Number.isFinite(state.context.currentTime) ? state.context.currentTime : 0;
+      const isSuspended = Boolean(state.context && state.context.state === 'suspended');
+      const eqChk = $('eq-enabled');
+      const enabled = !state.bitPerfectEnabled && Boolean(eqChk && eqChk.checked);
+      const phaseMult = state.bitPerfectEnabled ? 1 : (state.phaseInvert ? -1 : 1);
+      const preampTarget = enabled ? phaseMult * Math.pow(10, effectivePreamp / 20) : 0;
+      const directTarget = enabled ? 0 : phaseMult * 1;
       [state.deckA, state.deckB].filter(Boolean).forEach(deck => {
         deck.filters.forEach((filter, index) => {
           const band = state.bands[index];
+          if (!band || !filter) return;
           const sanitized = (typeof library !== 'undefined' && library && typeof library.sanitizeBiquadFilterParams === 'function')
             ? library.sanitizeBiquadFilterParams(band, sampleRate)
             : band;
-          filter.type = sanitized.type;
-          filter.frequency.setTargetAtTime(sanitized.frequency, state.context.currentTime, .015);
-          filter.Q.setTargetAtTime(sanitized.q, state.context.currentTime, .015);
-          filter.gain.setTargetAtTime(sanitized.gain, state.context.currentTime, .015);
+          if (filter.type !== sanitized.type) filter.type = sanitized.type;
+          if (typeof filter.frequency.cancelScheduledValues === 'function') { try { filter.frequency.cancelScheduledValues(now); } catch (_) {} }
+          if (isSuspended) filter.frequency.value = sanitized.frequency;
+          filter.frequency.setTargetAtTime(sanitized.frequency, now, .015);
+          if (typeof filter.Q.cancelScheduledValues === 'function') { try { filter.Q.cancelScheduledValues(now); } catch (_) {} }
+          if (isSuspended) filter.Q.value = sanitized.q;
+          filter.Q.setTargetAtTime(sanitized.q, now, .015);
+          if (typeof filter.gain.cancelScheduledValues === 'function') { try { filter.gain.cancelScheduledValues(now); } catch (_) {} }
+          if (isSuspended) filter.gain.value = sanitized.gain;
+          filter.gain.setTargetAtTime(sanitized.gain, now, .015);
         });
-        const enabled = !state.bitPerfectEnabled && Boolean($('eq-enabled') && $('eq-enabled').checked);
-        const phaseMult = state.bitPerfectEnabled ? 1 : (state.phaseInvert ? -1 : 1);
-        deck.preamp.gain.setTargetAtTime(enabled ? phaseMult * Math.pow(10, effectivePreamp / 20) : 0, state.context.currentTime, .015);
-        deck.direct.gain.setTargetAtTime(enabled ? 0 : phaseMult * 1, state.context.currentTime, .015);
+        if (typeof deck.preamp.gain.cancelScheduledValues === 'function') { try { deck.preamp.gain.cancelScheduledValues(now); } catch (_) {} }
+        if (isSuspended) deck.preamp.gain.value = preampTarget;
+        deck.preamp.gain.setTargetAtTime(preampTarget, now, .015);
+        if (typeof deck.direct.gain.cancelScheduledValues === 'function') { try { deck.direct.gain.cancelScheduledValues(now); } catch (_) {} }
+        if (isSuspended) deck.direct.gain.value = directTarget;
+        deck.direct.gain.setTargetAtTime(directTarget, now, .015);
       });
-      state.activeAnalyser = (!state.bitPerfectEnabled && Boolean($('eq-enabled') && $('eq-enabled').checked)) ? state.analyser : state.directAnalyser;
+      state.activeAnalyser = enabled ? state.analyser : state.directAnalyser;
       if (typeof renderSignalPathChain === 'function' && state.currentId) {
         const cur = state.tracks.find(t => t.id === state.currentId);
         if (cur) renderSignalPathChain(cur);
@@ -13015,6 +13265,17 @@
       if (!profile || profile.id === 'none') {
         if (badge) { badge.textContent = 'Tắt'; badge.className = 'font-mono text-[10px] text-zinc-400'; }
         if (desc) desc.textContent = 'Chuẩn hóa đáp tuyến tần số theo mục tiêu Harman Target, bảo toàn headroom chống clipping.';
+        const preampSlider = $('eq-preamp');
+        if (preampSlider) preampSlider.value = '0';
+        const flatBands = typeof eqPresetBands === 'function' ? eqPresetBands('flat') : null;
+        if (flatBands) {
+          state.bands = flatBands.map(band => ({ id: ++state.bandSerial, ...band }));
+          const eqPresetSelect = $('eq-preset');
+          if (eqPresetSelect) eqPresetSelect.value = 'flat';
+          if (typeof renderEqBands === 'function') renderEqBands();
+          if (typeof applyEq === 'function') applyEq();
+          if (typeof updateEqButtonLabel === 'function') updateEqButtonLabel();
+        }
         if (typeof renderSignalPathChain === 'function' && state.currentId) {
           const cur = state.tracks.find(t => t.id === state.currentId);
           if (cur) renderSignalPathChain(cur);
@@ -13032,7 +13293,7 @@
 
       state.bands = profile.bands.map(b => ({ id: ++state.bandSerial, ...b }));
       const preampSlider = $('eq-preamp');
-      if (preampSlider) preampSlider.value = profile.preamp;
+      if (preampSlider) preampSlider.value = '0';
 
       const enabledCheckbox = $('eq-enabled');
       if (enabledCheckbox && !enabledCheckbox.checked) {
@@ -13052,6 +13313,14 @@
         : `AutoEQ: ${profile.name} (Harman Target)`;
       toast(`Đã áp dụng ${kindLabel}`);
       return true;
+    }
+    if (typeof window !== 'undefined') {
+      window.applyAutoEqProfile = function (profileId, targetState) {
+        if (targetState && targetState !== state && typeof NocturneAutoEqCue !== 'undefined' && typeof NocturneAutoEqCue.applyAutoEqProfile === 'function') {
+          return NocturneAutoEqCue.applyAutoEqProfile(profileId, targetState);
+        }
+        return applyAutoEqProfile(profileId);
+      };
     }
     function addEqBand(values = {}) {
       const sanitized = (typeof library !== 'undefined' && library && typeof library.sanitizeBiquadFilterParams === 'function')
@@ -13266,7 +13535,26 @@
     function rebuildDeckRoute(deck) {
       deck.router.disconnect(); deck.preamp.disconnect(); deck.direct.disconnect();
       deck.filters.forEach(filter => { try { filter.disconnect(); } catch (_) {} });
-      deck.filters = state.bands.map(() => state.context.createBiquadFilter());
+      const sampleRate = (state.context && Number.isFinite(state.context.sampleRate) && state.context.sampleRate > 0) ? state.context.sampleRate : 44100;
+      const hasSanitizer = (typeof library !== 'undefined' && library && typeof library.sanitizeBiquadFilterParams === 'function');
+      deck.filters = state.bands.map(band => {
+        const filter = state.context.createBiquadFilter();
+        const params = hasSanitizer
+          ? library.sanitizeBiquadFilterParams(band, sampleRate)
+          : {
+              type: (band && band.type) || 'peaking',
+              frequency: Math.max(20, Math.min(20000, Number(band && band.frequency) || 1000)),
+              gain: Math.max(-24, Math.min(24, Number(band && band.gain) || 0)),
+              q: Math.max(0.1, Math.min(18, Number(band && band.q) || 1))
+            };
+        try {
+          if (filter && 'type' in filter && filter.type !== params.type) filter.type = params.type;
+          if (filter && filter.frequency && typeof filter.frequency === 'object') filter.frequency.value = params.frequency;
+          if (filter && filter.Q && typeof filter.Q === 'object') filter.Q.value = params.q;
+          if (filter && filter.gain && typeof filter.gain === 'object') filter.gain.value = params.gain;
+        } catch (_) {}
+        return filter;
+      });
       deck.router.connect(deck.direct); deck.direct.connect(state.directAnalyser);
       let node = deck.router;
       deck.filters.forEach(filter => { node.connect(filter); node = filter; });
@@ -13280,17 +13568,42 @@
       if (!state.context) return;
       [state.deckA, state.deckB].filter(Boolean).forEach(rebuildDeckRoute);
       state.filters = state.deckA ? state.deckA.filters : [];
-      state.bands.forEach((band, index) => [state.deckA, state.deckB].filter(Boolean).forEach(deck => { const filter = deck.filters[index]; if (!filter) return; filter.type = band.type; filter.frequency.setTargetAtTime(band.frequency, state.context.currentTime, .015); filter.Q.setTargetAtTime(band.q, state.context.currentTime, .015); filter.gain.setTargetAtTime(band.gain, state.context.currentTime, .015); }));
+      const sr = (state.context && Number.isFinite(state.context.sampleRate) && state.context.sampleRate > 0) ? state.context.sampleRate : 44100;
+      const hasSanitizer = (typeof library !== 'undefined' && library && typeof library.sanitizeBiquadFilterParams === 'function');
+      state.bands.forEach((rawBand, index) => [state.deckA, state.deckB].filter(Boolean).forEach(deck => {
+        const filter = deck.filters[index];
+        if (!filter || !rawBand) return;
+        const band = hasSanitizer ? library.sanitizeBiquadFilterParams(rawBand, sr) : rawBand;
+        const now = state.context.currentTime;
+        if (filter.type !== band.type) filter.type = band.type;
+        if (typeof filter.frequency.cancelScheduledValues === 'function') { try { filter.frequency.cancelScheduledValues(now); } catch (_) {} }
+        filter.frequency.setTargetAtTime(band.frequency, state.context.currentTime, .015);
+        if (typeof filter.Q.cancelScheduledValues === 'function') { try { filter.Q.cancelScheduledValues(now); } catch (_) {} }
+        filter.Q.setTargetAtTime(band.q, now, .015);
+        if (typeof filter.gain.cancelScheduledValues === 'function') { try { filter.gain.cancelScheduledValues(now); } catch (_) {} }
+        filter.gain.setTargetAtTime(band.gain, now, .015);
+      }));
       if (typeof library !== 'undefined' && library && typeof library.reconcileAudioNodeGraphForSampleRate === 'function' && state.context.sampleRate) {
         library.reconcileAudioNodeGraphForSampleRate(state, state.context.sampleRate);
       }
       if (state.roomAcousticNodes && typeof library !== 'undefined' && library && typeof library.reconcileConvolverImpulseForSampleRate === 'function') {
         library.reconcileConvolverImpulseForSampleRate(state.roomAcousticNodes, state.context, state.roomAcousticProfile || 'bypass');
       }
-      const maxBoost = state.bands.reduce((max, band) => Math.max(max, band.gain), 0), effectivePreamp = Math.max(-60, Math.min(0, -maxBoost + (Number($('eq-preamp').value) || 0)));
-      const enabled = $('eq-enabled').checked;
-      const phaseMult = state.phaseInvert ? -1 : 1;
-      [state.deckA, state.deckB].filter(Boolean).forEach(deck => { deck.preamp.gain.setTargetAtTime(enabled ? phaseMult * Math.pow(10, effectivePreamp / 20) : 0, state.context.currentTime, .015); deck.direct.gain.setTargetAtTime(enabled ? 0 : phaseMult * 1, state.context.currentTime, .015); });
+      const preampEl = $('eq-preamp');
+      const eqEnabledEl = $('eq-enabled');
+      const maxBoost = state.bands.reduce((max, band) => Math.max(max, band.gain), 0);
+      const effectivePreamp = Math.max(-60, Math.min(0, -maxBoost + (Number(preampEl ? preampEl.value : 0) || 0)));
+      const enabled = !state.bitPerfectEnabled && Boolean(eqEnabledEl && eqEnabledEl.checked);
+      const phaseMult = state.bitPerfectEnabled ? 1 : (state.phaseInvert ? -1 : 1);
+      if (!state.bitPerfectEnabled) {
+        const now = state.context.currentTime;
+        [state.deckA, state.deckB].filter(Boolean).forEach(deck => {
+          if (typeof deck.preamp.gain.cancelScheduledValues === 'function') { try { deck.preamp.gain.cancelScheduledValues(now); } catch (_) {} }
+          deck.preamp.gain.setTargetAtTime(enabled ? phaseMult * Math.pow(10, effectivePreamp / 20) : 0, now, .015);
+          if (typeof deck.direct.gain.cancelScheduledValues === 'function') { try { deck.direct.gain.cancelScheduledValues(now); } catch (_) {} }
+          deck.direct.gain.setTargetAtTime(enabled ? 0 : phaseMult * 1, now, .015);
+        });
+      }
       state.activeAnalyser = enabled ? state.analyser : state.directAnalyser;
       if (state.directAnalyser && typeof state.directAnalyser.disconnect === 'function') {
         try {
@@ -13303,12 +13616,16 @@
       }
       if (state.bitPerfectEnabled) {
         // Pure Direct DSP Bypass: in Bit-Perfect mode, bypass EQ nodes, crossfeed nodes, tone controls, dynamic compression and limiter; route source directly to state.context.destination with unity gain (gain 1.0).
+        const now = state.context.currentTime;
         [state.deckA, state.deckB].filter(Boolean).forEach(deck => {
+          if (typeof deck.preamp.gain.cancelScheduledValues === 'function') { try { deck.preamp.gain.cancelScheduledValues(now); } catch (_) {} }
           deck.preamp.gain.setTargetAtTime(0, state.context.currentTime, .015);
+          if (typeof deck.direct.gain.cancelScheduledValues === 'function') { try { deck.direct.gain.cancelScheduledValues(now); } catch (_) {} }
           deck.direct.gain.setTargetAtTime(1.0, state.context.currentTime, .015);
           if (deck.replayGain && deck.replayGain.gain) {
+            if (typeof deck.replayGain.gain.cancelScheduledValues === 'function') { try { deck.replayGain.gain.cancelScheduledValues(now); } catch (_) {} }
             if (typeof deck.replayGain.gain.setTargetAtTime === 'function') {
-              deck.replayGain.gain.setTargetAtTime(1.0, state.context.currentTime, .015);
+              deck.replayGain.gain.setTargetAtTime(1.0, now, .015);
             } else {
               deck.replayGain.gain.value = 1.0;
             }
@@ -14080,7 +14397,10 @@
       state.stereoBalance = balance;
       try { localStorage.setItem('nocturne-stereo-balance', String(balance)); } catch (_) {}
       if (state.panner && state.context) {
-        state.panner.pan.setTargetAtTime(balance, state.context.currentTime, .015);
+        const now = Number.isFinite(state.context.currentTime) ? state.context.currentTime : 0;
+        if (typeof state.panner.pan.cancelScheduledValues === 'function') { try { state.panner.pan.cancelScheduledValues(now); } catch (_) {} }
+        if (state.context.state === 'suspended') state.panner.pan.value = balance;
+        state.panner.pan.setTargetAtTime(balance, now, .015);
       }
       const slider = $('balance-slider'), label = $('balance-label');
       if (slider) slider.value = String(Math.round(balance * 100));
@@ -14121,15 +14441,31 @@
         ? library.calculateCrossfeedMatrixParams(presetKey, state.crossfeed)
         : { crossGain: library.crossfeedCrossGain(state.crossfeed), cutoffHz: library.CROSSFEED_CUTOFF_HZ, delaySeconds: library.CROSSFEED_DELAY_S };
 
-      nodes.gainL.gain.setTargetAtTime(matrix.crossGain, state.context.currentTime, .015);
-      nodes.gainR.gain.setTargetAtTime(matrix.crossGain, state.context.currentTime, .015);
-      if (nodes.filterL && nodes.filterR && Number.isFinite(matrix.cutoffHz)) {
-        nodes.filterL.frequency.setTargetAtTime(matrix.cutoffHz, state.context.currentTime, .015);
-        nodes.filterR.frequency.setTargetAtTime(matrix.cutoffHz, state.context.currentTime, .015);
+      const now = Number.isFinite(state.context.currentTime) ? state.context.currentTime : 0;
+      const isSuspended = Boolean(state.context && state.context.state === 'suspended');
+      if (typeof nodes.gainL.gain.cancelScheduledValues === 'function') { try { nodes.gainL.gain.cancelScheduledValues(now); } catch (_) {} }
+      if (isSuspended) nodes.gainL.gain.value = matrix.crossGain;
+      nodes.gainL.gain.setTargetAtTime(matrix.crossGain, now, .015);
+      if (typeof nodes.gainR.gain.cancelScheduledValues === 'function') { try { nodes.gainR.gain.cancelScheduledValues(now); } catch (_) {} }
+      if (isSuspended) nodes.gainR.gain.value = matrix.crossGain;
+      nodes.gainR.gain.setTargetAtTime(matrix.crossGain, now, .015);
+      if (nodes.filterL && nodes.filterR && Number.isFinite(matrix.cutoffHz) && nodes._lastCutoffHz !== matrix.cutoffHz) {
+        nodes._lastCutoffHz = matrix.cutoffHz;
+        if (typeof nodes.filterL.frequency.cancelScheduledValues === 'function') { try { nodes.filterL.frequency.cancelScheduledValues(now); } catch (_) {} }
+        if (isSuspended) nodes.filterL.frequency.value = matrix.cutoffHz;
+        nodes.filterL.frequency.setTargetAtTime(matrix.cutoffHz, now, .015);
+        if (typeof nodes.filterR.frequency.cancelScheduledValues === 'function') { try { nodes.filterR.frequency.cancelScheduledValues(now); } catch (_) {} }
+        if (isSuspended) nodes.filterR.frequency.value = matrix.cutoffHz;
+        nodes.filterR.frequency.setTargetAtTime(matrix.cutoffHz, now, .015);
       }
-      if (nodes.delayL && nodes.delayR && Number.isFinite(matrix.delaySeconds)) {
-        nodes.delayL.delayTime.setTargetAtTime(matrix.delaySeconds, state.context.currentTime, .015);
-        nodes.delayR.delayTime.setTargetAtTime(matrix.delaySeconds, state.context.currentTime, .015);
+      if (nodes.delayL && nodes.delayR && Number.isFinite(matrix.delaySeconds) && (nodes._lastDelaySeconds === undefined || Math.abs(nodes._lastDelaySeconds - matrix.delaySeconds) > 1e-6)) {
+        nodes._lastDelaySeconds = matrix.delaySeconds;
+        if (typeof nodes.delayL.delayTime.cancelScheduledValues === 'function') { try { nodes.delayL.delayTime.cancelScheduledValues(now); } catch (_) {} }
+        if (isSuspended) nodes.delayL.delayTime.value = matrix.delaySeconds;
+        nodes.delayL.delayTime.setTargetAtTime(matrix.delaySeconds, now, .015);
+        if (typeof nodes.delayR.delayTime.cancelScheduledValues === 'function') { try { nodes.delayR.delayTime.cancelScheduledValues(now); } catch (_) {} }
+        if (isSuspended) nodes.delayR.delayTime.value = matrix.delaySeconds;
+        nodes.delayR.delayTime.setTargetAtTime(matrix.delaySeconds, now, .015);
       }
     }
     function setCrossfeedPreset(presetKey) {
@@ -14182,9 +14518,17 @@
     function applyToneControls() {
       const nodes = state.toneNodes;
       if (nodes && state.context) {
-        nodes.bass.gain.setTargetAtTime(state.toneBass || 0, state.context.currentTime, .015);
-        nodes.treble.gain.setTargetAtTime(state.toneTreble || 0, state.context.currentTime, .015);
-        const hasTone = Math.abs(state.toneBass || 0) > 0.05 || Math.abs(state.toneTreble || 0) > 0.05;
+        const now = Number.isFinite(state.context.currentTime) ? state.context.currentTime : 0;
+        const isSuspended = Boolean(state.context && state.context.state === 'suspended');
+        const bassVal = state.toneBass || 0;
+        const trebleVal = state.toneTreble || 0;
+        if (typeof nodes.bass.gain.cancelScheduledValues === 'function') { try { nodes.bass.gain.cancelScheduledValues(now); } catch (_) {} }
+        if (isSuspended) nodes.bass.gain.value = bassVal;
+        nodes.bass.gain.setTargetAtTime(bassVal, now, .015);
+        if (typeof nodes.treble.gain.cancelScheduledValues === 'function') { try { nodes.treble.gain.cancelScheduledValues(now); } catch (_) {} }
+        if (isSuspended) nodes.treble.gain.value = trebleVal;
+        nodes.treble.gain.setTargetAtTime(trebleVal, now, .015);
+        const hasTone = Math.abs(bassVal) > 0.05 || Math.abs(trebleVal) > 0.05;
         if (state.crossfeedNodes && nodes._routedToTone !== hasTone) {
           try {
             state.crossfeedNodes.output.disconnect();
@@ -14878,7 +15222,8 @@
       setDeckGainValue(targetDeck, appliedMult);
       updateReplayGainUi(result);
       const volEl = $('volume');
-      setGain(volEl ? (Number(volEl.value) || 72) : 72);
+      const rawVol = (volEl && volEl.value !== '' && volEl.value != null) ? Number(volEl.value) : NaN;
+      setGain(Number.isFinite(rawVol) ? rawVol : 72);
     }
     function setReplayGainEnabled(enabled) {
       state.replayGainEnabled = !!enabled;
@@ -14921,15 +15266,13 @@
       input.style.setProperty('--seek-progress', `${percent}%`);
     }
     function updateMediaSession(track) {
-      const isNativeBpState = Boolean(state.isNativeBitPerfectPlaying || state.isNativeBitPerfectPaused);
       const isAndroidNativeBp = Boolean(
         typeof window !== 'undefined' &&
         (window.isNativeAndroid || (window.NocturneNative && typeof window.NocturneNative.isNativeAndroid === 'function' && window.NocturneNative.isNativeAndroid())) &&
-        window.NocturneNative &&
-        isNativeBpState
+        window.NocturneNative
       );
       if (isAndroidNativeBp) {
-        if ('mediaSession' in navigator && navigator.mediaSession) {
+        if (typeof navigator !== 'undefined' && 'mediaSession' in navigator && navigator.mediaSession) {
           try {
             if (navigator.mediaSession.metadata) navigator.mediaSession.metadata = null;
             if (navigator.mediaSession.playbackState !== 'none') navigator.mediaSession.playbackState = 'none';
@@ -14978,13 +15321,13 @@
     let lastPositionStateSecond = -1;
     function updatePositionState(force = false) {
       const isNativeBpState = Boolean(state.isNativeBitPerfectPlaying || state.isNativeBitPerfectPaused);
-      const isAndroidNativeBp = Boolean(
+      const isAndroidNativeHostEnv = Boolean(
         typeof window !== 'undefined' &&
         (window.isNativeAndroid || (window.NocturneNative && typeof window.NocturneNative.isNativeAndroid === 'function' && window.NocturneNative.isNativeAndroid())) &&
-        window.NocturneNative &&
-        isNativeBpState
+        window.NocturneNative
       );
-      const hasWebMediaSessionPos = Boolean(!isAndroidNativeBp && typeof navigator !== 'undefined' && 'mediaSession' in navigator && navigator.mediaSession && typeof navigator.mediaSession.setPositionState === 'function');
+      const isAndroidNativeBp = Boolean(isAndroidNativeHostEnv && isNativeBpState);
+      const hasWebMediaSessionPos = Boolean(!isAndroidNativeHostEnv && typeof navigator !== 'undefined' && 'mediaSession' in navigator && navigator.mediaSession && typeof navigator.mediaSession.setPositionState === 'function');
       const hasNativeMediaSessionPos = Boolean(typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.updateMediaSessionPosition === 'function' && (force || !isAndroidNativeBp));
       if (!hasWebMediaSessionPos && !hasNativeMediaSessionPos) return;
       const curAudio = (state.activeDeck && state.activeDeck.element) ? state.activeDeck.element : audio;
@@ -15275,8 +15618,30 @@
       const badge = $('room-lyrics-source-badge');
       const lu = (typeof window !== 'undefined' && window.LyricsUtils) ? window.LyricsUtils : (typeof LyricsUtils !== 'undefined' ? LyricsUtils : null);
       if (lu && typeof lu.parseLrc === 'function' && typeof lrcText === 'string') {
-        const parsed = lu.parseLrc(lrcText);
+        const parsed = lu.parseLrc(lrcText, { applyOffset: true });
         state.lyrics = parsed.lines || [];
+        if (!parsed._offsetApplied && parsed.metadata && Number(parsed.metadata.offset) && state.lyrics.length) {
+          if (typeof lu.shiftLyrics === 'function') {
+            lu.shiftLyrics(state.lyrics, Number(parsed.metadata.offset));
+          } else {
+            const offMs = Number(parsed.metadata.offset);
+            for (let li = 0; li < state.lyrics.length; li++) {
+              const ln = state.lyrics[li];
+              if (!ln) continue;
+              ln.start_ms = Math.max(0, Math.round((ln.start_ms || 0) + offMs));
+              if (ln.end_ms != null) ln.end_ms = Math.max(ln.start_ms, Math.round((ln.end_ms || 0) + offMs));
+              if (Array.isArray(ln.words)) {
+                for (let wi = 0; wi < ln.words.length; wi++) {
+                  const wd = ln.words[wi];
+                  if (!wd) continue;
+                  wd.start_ms = Math.max(0, Math.round((wd.start_ms || 0) + offMs));
+                  if (wd.end_ms != null) wd.end_ms = Math.max(wd.start_ms, Math.round((wd.end_ms || 0) + offMs));
+                }
+              }
+            }
+          }
+          state.lyrics.sort((a, b) => (a.start_ms || 0) - (b.start_ms || 0));
+        }
       } else {
         state.lyrics = (typeof library.parseLrcWithOffsetAndTags === 'function' && typeof lrcText === 'string' && /\[offset:/i.test(lrcText)) ? library.parseLrcWithOffsetAndTags(lrcText) : library.parseLyrics(lrcText);
       }
@@ -15759,8 +16124,18 @@
             if (nativeLrc) {
               const lu = (typeof window !== 'undefined' && window.LyricsUtils) ? window.LyricsUtils : (typeof LyricsUtils !== 'undefined' ? LyricsUtils : null);
               const client = (typeof window !== 'undefined' && window.LrclibClient) ? window.LrclibClient : (typeof LrclibClient !== 'undefined' ? LrclibClient : null);
+              const nativeVaultEntry = (typeof library !== 'undefined' && library && typeof library.createLyricsVaultEntry === 'function')
+                ? library.createLyricsVaultEntry(track, nativeLrc, { source: 'local-sidecar', matchScore: 100 })
+                : { lrcText: nativeLrc, source: 'local-sidecar', isSynced: /\[\d{1,2}:\d{2}/.test(nativeLrc), matchScore: 100 };
               track.lyricsText = nativeLrc;
               track.lyricsSource = 'local-sidecar';
+              track.lyricsVaultEntry = nativeVaultEntry;
+              if (track.id && typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+                try {
+                  localStorage.setItem('nocturne-lyrics-vault-' + track.id, JSON.stringify(nativeVaultEntry));
+                  localStorage.setItem('nocturne-lyrics-' + track.id, nativeLrc);
+                } catch (_) {}
+              }
               const fp = await getFingerprint();
               if (client && typeof client.saveLyricsToVault === 'function') {
                 const vaultKey = fp || track.id;
@@ -15774,12 +16149,41 @@
                 }).catch(() => {});
               }
               if (state.currentId === track.id) {
-                renderLyrics(nativeLrc, { source: 'local-sidecar', isSynced: /\[\d{1,2}:\d{2}/.test(nativeLrc), matchScore: 100 });
+                renderLyrics(nativeLrc, nativeVaultEntry);
               }
               return;
             }
           }
         } catch (_) {}
+
+        const purgeLocalStorageLyrics = function (tid) {
+          if (!tid || typeof localStorage === 'undefined' || typeof localStorage.removeItem !== 'function') return;
+          try {
+            localStorage.removeItem('nocturne-lyrics-vault-' + tid);
+            localStorage.removeItem('nocturne-lyrics-' + tid);
+          } catch (_) {}
+        };
+        const deleteIdbLyricsKeys = async function (client, keys) {
+          if (!client || typeof client.openLyricsVault !== 'function' || !Array.isArray(keys) || !keys.length) return;
+          try {
+            const db = await client.openLyricsVault();
+            if (!db || !db.objectStoreNames || !db.objectStoreNames.contains('lyrics')) return;
+            await new Promise(resolve => {
+              try {
+                const tx = db.transaction('lyrics', 'readwrite');
+                const store = tx.objectStore('lyrics');
+                for (let ki = 0; ki < keys.length; ki++) {
+                  if (keys[ki]) {
+                    try { store.delete(keys[ki]); } catch (_) {}
+                  }
+                }
+                tx.oncomplete = () => resolve();
+                tx.onerror = () => resolve();
+                tx.onabort = () => resolve();
+              } catch (_) { resolve(); }
+            });
+          } catch (_) {}
+        };
 
         const hasLocalSidecarSource = (track.lyricsSource === 'local-sidecar' || track.lyricsSource === 'sidecar');
         const hasLocalSidecarVault = Boolean(track.lyricsVaultEntry && (track.lyricsVaultEntry.source === 'local-sidecar' || track.lyricsVaultEntry.source === 'sidecar'));
@@ -15787,15 +16191,30 @@
           track.lyricsText = '';
           track.lyricsSource = '';
           if (hasLocalSidecarVault) track.lyricsVaultEntry = null;
+          purgeLocalStorageLyrics(track.id);
         }
 
-        if (track.lyricsVaultEntry) {
+        const isManualLyrics = Boolean((track.lyricsVaultEntry && track.lyricsVaultEntry.source === 'manual') || track.lyricsSource === 'manual');
+        const lrcDirtyBypass = Boolean(track._lrcDirty === true && !isManualLyrics);
+        if (lrcDirtyBypass) {
+          track.lyricsText = '';
+          if (track.lyricsSource === 'cloud-sidecar' || !track.lyricsSource) track.lyricsSource = '';
+          if (track.lyricsVaultEntry && track.lyricsVaultEntry.source !== 'manual') track.lyricsVaultEntry = null;
+          purgeLocalStorageLyrics(track.id);
+          const dirtyClient = (typeof window !== 'undefined' && window.LrclibClient) ? window.LrclibClient : (typeof LrclibClient !== 'undefined' ? LrclibClient : null);
+          if (dirtyClient) {
+            const fpDirty = await getFingerprint();
+            await deleteIdbLyricsKeys(dirtyClient, [fpDirty, track.id, track.cloudId]);
+          }
+        }
+
+        if (!lrcDirtyBypass && track.lyricsVaultEntry) {
           if (state.currentId === track.id) {
             renderLyrics(track.lyricsVaultEntry.lrcText || track.lyricsVaultEntry.lrc, track.lyricsVaultEntry);
           }
           return;
         }
-        if (track.lyricsText) {
+        if (!lrcDirtyBypass && track.lyricsText) {
           const entry = (typeof library.createLyricsVaultEntry === 'function')
             ? library.createLyricsVaultEntry(track, track.lyricsText, { source: 'local' })
             : null;
@@ -15806,57 +16225,59 @@
         }
 
         // Priority 2: Check IndexedDB vault (window.LrclibClient.getLyricsFromVault) by 64KB audio fingerprint or track.id
-        try {
-          const client = (typeof window !== 'undefined' && window.LrclibClient) ? window.LrclibClient : (typeof LrclibClient !== 'undefined' ? LrclibClient : null);
-          if (client && typeof client.getLyricsFromVault === 'function') {
-            const fp = await getFingerprint();
-            let vaultData = null;
-            if (fp) {
-              vaultData = await client.getLyricsFromVault(fp).catch(() => null);
+        if (!lrcDirtyBypass) {
+          try {
+            const client = (typeof window !== 'undefined' && window.LrclibClient) ? window.LrclibClient : (typeof LrclibClient !== 'undefined' ? LrclibClient : null);
+            if (client && typeof client.getLyricsFromVault === 'function') {
+              const fp = await getFingerprint();
+              let vaultData = null;
+              if (fp) {
+                vaultData = await client.getLyricsFromVault(fp).catch(() => null);
+              }
+              if (!vaultData && track.id) {
+                vaultData = await client.getLyricsFromVault(track.id).catch(() => null);
+              }
+              if (!vaultData && track.cloudId) {
+                vaultData = await client.getLyricsFromVault(track.cloudId).catch(() => null);
+              }
+              const staleLocalSidecarVault = Boolean(nativeLyricsChecked && vaultData && (vaultData.source === 'local-sidecar' || vaultData.source === 'sidecar'));
+              if (!staleLocalSidecarVault && vaultData && (vaultData.lrc || vaultData.lrcText || vaultData.lyricsfile)) {
+                const lrcContent = vaultData.lrc || vaultData.lrcText || (vaultData.lyricsfile && window.LyricsUtils ? window.LyricsUtils.lyricsfileToLrc(vaultData.lyricsfile) : '');
+                if (lrcContent) {
+                  track.lyricsText = lrcContent;
+                  track.lyricsVaultEntry = vaultData;
+                  if (state.currentId === track.id) {
+                    renderLyrics(lrcContent, vaultData);
+                  }
+                  return;
+                }
+              }
             }
-            if (!vaultData && track.id) {
-              vaultData = await client.getLyricsFromVault(track.id).catch(() => null);
-            }
-            if (!vaultData && track.cloudId) {
-              vaultData = await client.getLyricsFromVault(track.cloudId).catch(() => null);
-            }
-            const staleLocalSidecarVault = Boolean(nativeLyricsChecked && vaultData && (vaultData.source === 'local-sidecar' || vaultData.source === 'sidecar'));
-            if (!staleLocalSidecarVault && vaultData && (vaultData.lrc || vaultData.lrcText || vaultData.lyricsfile)) {
-              const lrcContent = vaultData.lrc || vaultData.lrcText || (vaultData.lyricsfile && window.LyricsUtils ? window.LyricsUtils.lyricsfileToLrc(vaultData.lyricsfile) : '');
-              if (lrcContent) {
-                track.lyricsText = lrcContent;
-                track.lyricsVaultEntry = vaultData;
+
+            const vaultRaw = (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') ? localStorage.getItem(`nocturne-lyrics-vault-${track.id}`) : null;
+            if (vaultRaw) {
+              const vaultParsed = JSON.parse(vaultRaw);
+              const valResult = (typeof library.validateLyricsVaultEntry === 'function') ? library.validateLyricsVaultEntry(vaultParsed) : { isValid: true };
+              const staleLocalSidecarParsed = Boolean(nativeLyricsChecked && vaultParsed && (vaultParsed.source === 'local-sidecar' || vaultParsed.source === 'sidecar'));
+              if (!staleLocalSidecarParsed && valResult.isValid) {
+                track.lyricsText = vaultParsed.lrcText;
+                track.lyricsVaultEntry = vaultParsed;
                 if (state.currentId === track.id) {
-                  renderLyrics(lrcContent, vaultData);
+                  renderLyrics(vaultParsed.lrcText, vaultParsed);
                 }
                 return;
               }
             }
-          }
-
-          const vaultRaw = localStorage.getItem(`nocturne-lyrics-vault-${track.id}`);
-          if (vaultRaw) {
-            const vaultParsed = JSON.parse(vaultRaw);
-            const valResult = (typeof library.validateLyricsVaultEntry === 'function') ? library.validateLyricsVaultEntry(vaultParsed) : { isValid: true };
-            const staleLocalSidecarParsed = Boolean(nativeLyricsChecked && vaultParsed && (vaultParsed.source === 'local-sidecar' || vaultParsed.source === 'sidecar'));
-            if (!staleLocalSidecarParsed && valResult.isValid) {
-              track.lyricsText = vaultParsed.lrcText;
-              track.lyricsVaultEntry = vaultParsed;
+            const legacyCached = (typeof localStorage !== 'undefined' && typeof localStorage.getItem === 'function') ? localStorage.getItem(`nocturne-lyrics-${track.id}`) : null;
+            if (legacyCached && !(nativeLyricsChecked && hasLocalSidecarSource)) {
+              track.lyricsText = legacyCached;
               if (state.currentId === track.id) {
-                renderLyrics(vaultParsed.lrcText, vaultParsed);
+                renderLyrics(legacyCached);
               }
               return;
             }
-          }
-          const legacyCached = localStorage.getItem(`nocturne-lyrics-${track.id}`);
-          if (legacyCached) {
-            track.lyricsText = legacyCached;
-            if (state.currentId === track.id) {
-              renderLyrics(legacyCached);
-            }
-            return;
-          }
-        } catch (_) {}
+          } catch (_) {}
+        }
       }
 
       if (!isForegroundTrack) {
@@ -15868,13 +16289,26 @@
       // Priority 2.5: Cloud sibling .lrc sidecar from Google Drive / OneDrive
       if (!forceRefresh && (track.source === 'onedrive' || track.source === 'google') && typeof fetchCloudSidecarLyrics === 'function') {
         try {
-          const cloudLrc = await fetchCloudSidecarLyrics(track);
-          if (cloudLrc && cloudLrc.text) {
+          const cloudLrc = await fetchCloudSidecarLyrics(track, { detailed: true });
+          const hasCloudText = Boolean(cloudLrc && cloudLrc.text);
+          const cloudStatus = (cloudLrc && cloudLrc.status) ? String(cloudLrc.status) : (hasCloudText ? 'found' : 'not_found');
+          if (hasCloudText) {
             const lu = (typeof window !== 'undefined' && window.LyricsUtils) ? window.LyricsUtils : (typeof LyricsUtils !== 'undefined' ? LyricsUtils : null);
             const client = (typeof window !== 'undefined' && window.LrclibClient) ? window.LrclibClient : (typeof LrclibClient !== 'undefined' ? LrclibClient : null);
             track.lyricsText = cloudLrc.text;
             track.lyricsSource = 'cloud-sidecar';
             if (cloudLrc.id) track.driveLrcId = String(cloudLrc.id);
+            delete track._lrcDirty;
+            const cloudVaultEntry = (typeof library !== 'undefined' && library && typeof library.createLyricsVaultEntry === 'function')
+              ? library.createLyricsVaultEntry(track, cloudLrc.text, { source: 'cloud-sidecar', matchScore: 100 })
+              : { lrcText: cloudLrc.text, source: 'cloud-sidecar', isSynced: /\[\d{1,2}:\d{2}/.test(cloudLrc.text), matchScore: 100 };
+            track.lyricsVaultEntry = cloudVaultEntry;
+            if (track.id && typeof localStorage !== 'undefined' && typeof localStorage.setItem === 'function') {
+              try {
+                localStorage.setItem('nocturne-lyrics-vault-' + track.id, JSON.stringify(cloudVaultEntry));
+                localStorage.setItem('nocturne-lyrics-' + track.id, cloudLrc.text);
+              } catch (_) {}
+            }
             if (client && typeof client.saveLyricsToVault === 'function') {
               const vaultKey = track.id;
               await client.saveLyricsToVault(vaultKey, {
@@ -15887,9 +16321,11 @@
               }).catch(() => {});
             }
             if (state.currentId === track.id) {
-              renderLyrics(cloudLrc.text, { source: 'cloud-sidecar', isSynced: /\[\d{1,2}:\d{2}/.test(cloudLrc.text), matchScore: 100 });
+              renderLyrics(cloudLrc.text, cloudVaultEntry);
             }
             return;
+          } else if (cloudStatus === 'not_found' && track._lrcDirty) {
+            delete track._lrcDirty;
           }
         } catch (_) {}
       }
@@ -16847,7 +17283,9 @@
       if (fadeEnabled && fadeStartMs > 0) {
         state.sleepFadeTimer = setTimeout(() => {
           if (state.sleepOriginalVolume === null) {
-            state.sleepOriginalVolume = Number(safeVal($('volume'))) || 80;
+            const rawSleepVol = safeVal($('volume'));
+            const parsedSleepVol = rawSleepVol !== '' ? Number(rawSleepVol) : NaN;
+            state.sleepOriginalVolume = Number.isFinite(parsedSleepVol) ? parsedSleepVol : 80;
           }
           state.sleepFadeInterval = setInterval(() => {
             const remaining = state.sleepDeadline - Date.now();
@@ -18612,7 +19050,8 @@
       }
       if (typeof setGain === 'function') {
         const volElFp = $('volume');
-        setGain(state.bitPerfectEnabled ? 100 : (volElFp ? (Number(volElFp.value) || 72) : 72));
+        const fpRawVol = (volElFp && volElFp.value !== '' && volElFp.value != null) ? Number(volElFp.value) : NaN;
+        setGain(state.bitPerfectEnabled ? 100 : (Number.isFinite(fpRawVol) ? fpRawVol : 72));
       }
       if (state.playbackRate) { audio.playbackRate = state.playbackRate; if (standbyAudio) standbyAudio.playbackRate = state.playbackRate; }
       const hasValidOldTime = (previous && typeof previous.currentTime === 'number') ? previous.currentTime > 0 : true;
@@ -18648,7 +19087,12 @@
       if (typeof syncPlaybackButtonsUi === 'function') syncPlaybackButtonsUi(true);
       state.errorSkipCount = 0;
       if (typeof setVisualizerRunning === 'function') setVisualizerRunning(true);
-      if (typeof navigator !== 'undefined' && navigator && 'mediaSession' in navigator) { try { navigator.mediaSession.playbackState = 'playing'; } catch (_) {} }
+      const isAndroidNativeFinish = Boolean(
+        typeof window !== 'undefined' &&
+        (window.isNativeAndroid || (window.NocturneNative && typeof window.NocturneNative.isNativeAndroid === 'function' && window.NocturneNative.isNativeAndroid())) &&
+        window.NocturneNative
+      );
+      if (!isAndroidNativeFinish && typeof navigator !== 'undefined' && navigator && 'mediaSession' in navigator) { try { navigator.mediaSession.playbackState = 'playing'; } catch (_) {} }
       if (target && Number.isFinite(target.duration) && target.duration > 0) {
         const effTiming = (track && track.isCue && typeof library !== 'undefined' && library && typeof library.resolveEffectiveTrackTiming === 'function')
           ? library.resolveEffectiveTrackTiming(track, Number(target.currentTime) || 0, target.duration)
@@ -19313,7 +19757,7 @@
           } catch (_) {}
           if (typeof window !== 'undefined' && window.NocturneNative) {
             if (typeof window.NocturneNative.acquireWakeLock === 'function') { try { window.NocturneNative.acquireWakeLock(); } catch (_) {} }
-            if (typeof window.NocturneNative.requestAudioFocus === 'function') { try { window.NocturneNative.requestAudioFocus(); } catch (_) {} }
+            if (typeof window.NocturneNative.abandonAudioFocus === 'function') { try { window.NocturneNative.abandonAudioFocus(); } catch (_) {} }
           }
           state.isNativeBitPerfectPlaying = false;
           state.isNativeBitPerfectPaused = false;
@@ -19472,17 +19916,10 @@
       }
       if (track.load && !cachedCloudUrl && !(cloudBpStream && cloudBpStream.url) && wasNativeBpActive && typeof resetBitPerfectModeBadge === 'function') resetBitPerfectModeBadge();
       const cloudLoadOfflineBlocked = typeof navigator !== 'undefined' && navigator.onLine === false && !((library && library.canPlayOffline) ? library.canPlayOffline(track) : (track.source === 'local' || !!track.file || !!track.blob));
-      if (track.load && !cachedCloudUrl) {
-        if (!(cloudBpStream && cloudBpStream.url)) {
-          if (wasNativeBpActive) {
-            const nn = window.NocturneNative;
-            try { if (nn && nn.stopBitPerfectPlaybackForHandoff) nn.stopBitPerfectPlaybackForHandoff(); else if (nn) nn.stopBitPerfectPlayback(); } catch (_) {}
-            state.isNativeBitPerfectPlaying = false; state.isNativeBitPerfectPaused = false; state.bitPerfectLockedFormat = null; state._bpRehydratedMatchedId = null; state._bpRehydrationUnmatched = false;
-          }
-          if (cloudLoadOfflineBlocked) {
-            toast('Đang ngoại tuyến. Bài hát cloud này cần Internet để tải.'); setPlaybackLoading(false); if (typeof clearOptimisticLoadingUi === 'function') clearOptimisticLoadingUi(); if (generation === state.playGeneration) notifyAbortMediaPaused(generation); return;
-          }
-          try { await track.load(); }
+      if (track.load && !cachedCloudUrl) { if (!(cloudBpStream && cloudBpStream.url)) {
+        if (wasNativeBpActive) { const n = window.NocturneNative; if (n) { try{n.stopBitPerfectPlaybackForHandoff?n.stopBitPerfectPlaybackForHandoff():n.stopBitPerfectPlayback&&n.stopBitPerfectPlayback();}catch(_){} try{n.acquireWakeLock&&n.acquireWakeLock();n.abandonAudioFocus&&n.abandonAudioFocus();}catch(_){} } state.isNativeBitPerfectPlaying=state.isNativeBitPerfectPaused=false;state.bitPerfectLockedFormat = null;state._bpRehydratedMatchedId=null;state._bpRehydrationUnmatched=false; }
+        if(cloudLoadOfflineBlocked){toast('Đang ngoại tuyến. Bài hát cloud này cần Internet để tải.');setPlaybackLoading(false);if(typeof clearOptimisticLoadingUi==='function')clearOptimisticLoadingUi();if(generation===state.playGeneration)notifyAbortMediaPaused(generation);return;}
+        try { await track.load(); }
           catch (error) {
             if (generation !== state.playGeneration || state._bpPositionGuardToken !== bpGuardToken) return cleanupAborted();
             setPlaybackLoading(false); console.error('Track streaming failed:', error); if (typeof clearOptimisticLoadingUi === 'function') clearOptimisticLoadingUi(); releaseUnusedCloudUrl(track); if (!skipFailedTrack(generation, `Không thể phát bài hát: ${mediaErrorMessage(error)}. Chuyển sang bài tiếp theo.`) && generation === state.playGeneration) notifyAbortMediaPaused(generation); return;
@@ -19664,7 +20101,7 @@
         } catch (_) {}
         if (typeof window !== 'undefined' && window.NocturneNative) {
           if (typeof window.NocturneNative.acquireWakeLock === 'function') { try { window.NocturneNative.acquireWakeLock(); } catch (_) {} }
-          if (typeof window.NocturneNative.requestAudioFocus === 'function') { try { window.NocturneNative.requestAudioFocus(); } catch (_) {} }
+          if (typeof window.NocturneNative.abandonAudioFocus === 'function') { try { window.NocturneNative.abandonAudioFocus(); } catch (_) {} }
         }
         state.isNativeBitPerfectPlaying = false;
         state.isNativeBitPerfectPaused = false;
@@ -25653,8 +26090,15 @@
     /* $('sidebar-toggle')?.addEventListener('click' */ safeOn($('sidebar-toggle'), 'click', () => setSidebarOpen(!sidebarIsOpen()));
     $('sidebar-close').addEventListener('click', () => setSidebarOpen(false));
     $('sidebar-backdrop').addEventListener('click', () => { if (Date.now() - sidebarOpenedAt < 350) return; setSidebarOpen(false); });
+    let lastMobileViewport = isMobileViewport();
     window.addEventListener('resize', () => {
-      const isHidden = !sidebarIsOpen() || !isMobileViewport();
+      const nowMobile = isMobileViewport();
+      if (nowMobile !== lastMobileViewport) {
+        lastMobileViewport = nowMobile;
+        setSidebarOpen(!nowMobile);
+        return;
+      }
+      const isHidden = !sidebarIsOpen() || !nowMobile;
       const backdrop = $('sidebar-backdrop');
       if (backdrop) {
         backdrop.classList.toggle('hidden', isHidden);
@@ -25679,6 +26123,31 @@
     });
     document.querySelectorAll('.source-btn').forEach(button => button.addEventListener('click', () => { if (isMobileViewport()) setTimeout(() => setSidebarOpen(false), 50); }));
     setSidebarOpen(!isMobileViewport());
+
+    function shouldSuppressTrustedPlayPauseGhostClick(el, ev) {
+      if (!ev || !ev.isTrusted) return false;
+      const nowMs = Date.now();
+      const elId = el && el.id ? String(el.id) : '';
+      const isPlayPauseBtn = (elId === 'play-button' || elId === 'room-play' || elId === 'mini-play' || elId === 'fullscreen-play-btn');
+      const elPending = Boolean(el && el._touchTapGhostPending && el._touchTapHandledAt && (nowMs - el._touchTapHandledAt) < 1500);
+      const crossPending = Boolean(
+        isPlayPauseBtn &&
+        typeof state === 'object' &&
+        state &&
+        state._playPauseGhostPending &&
+        state._lastPlayPauseTouchExecAt &&
+        (nowMs - state._lastPlayPauseTouchExecAt) < 1500
+      );
+      if (!elPending && !crossPending) return false;
+      if (el) el._touchTapGhostPending = false;
+      if (isPlayPauseBtn && typeof state === 'object' && state) {
+        state._playPauseGhostPending = false;
+      }
+      if (typeof ev.preventDefault === 'function') ev.preventDefault();
+      if (typeof ev.stopPropagation === 'function') ev.stopPropagation();
+      if (typeof ev.stopImmediatePropagation === 'function') ev.stopImmediatePropagation();
+      return true;
+    }
 
     // Fast-tap direct activation for Android DAP & touchscreens
     // Bypasses Android WebView's focus/hover emulation delay (300ms) and double-tap requirement
@@ -25750,12 +26219,36 @@
     // while NEVER swallowing real taps on transport buttons or other distinct controls.
     document.addEventListener('click', (e) => {
       const clickTargetEl = resolveEventElement(e && e.target);
-      const isTransportTarget = Boolean(
+      const transportEl = (
         clickTargetEl &&
-        typeof clickTargetEl.closest === 'function' &&
-        clickTargetEl.closest('#play-button, #room-play, #fullscreen-play-btn, #mini-play, #previous-button, #next-button, #room-previous, #room-next, #fullscreen-prev-btn, #fullscreen-next-btn, #mini-next, #sidebar-toggle, .seek-range, #waveform-canvas, #fullscreen-waveform, #mini-waveform')
-      );
-      if (isTransportTarget) return;
+        typeof clickTargetEl.closest === 'function'
+      ) ? clickTargetEl.closest('#play-button, #room-play, #fullscreen-play-btn, #mini-play, #previous-button, #next-button, #room-previous, #room-next, #fullscreen-prev-btn, #fullscreen-next-btn, #mini-next, #sidebar-toggle, .seek-range, #waveform-canvas, #fullscreen-waveform, #mini-waveform') : null;
+      if (transportEl) {
+        if (e && e.isTrusted) {
+          const nowCaptureMs = Date.now();
+          const tId = transportEl.id ? String(transportEl.id) : '';
+          const isTransportPlayPause = (tId === 'play-button' || tId === 'room-play' || tId === 'mini-play' || tId === 'fullscreen-play-btn');
+          const elGhost = Boolean(transportEl._touchTapGhostPending && transportEl._touchTapHandledAt && (nowCaptureMs - transportEl._touchTapHandledAt) < 1500);
+          const crossGhost = Boolean(
+            isTransportPlayPause &&
+            typeof state === 'object' &&
+            state &&
+            state._playPauseGhostPending &&
+            state._lastPlayPauseTouchExecAt &&
+            (nowCaptureMs - state._lastPlayPauseTouchExecAt) < 1500
+          );
+          if (elGhost || crossGhost) {
+            transportEl._touchTapGhostPending = false;
+            if (isTransportPlayPause && typeof state === 'object' && state) {
+              state._playPauseGhostPending = false;
+            }
+            if (typeof e.preventDefault === 'function') e.preventDefault();
+            if (typeof e.stopPropagation === 'function') e.stopPropagation();
+            if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+          }
+        }
+        return;
+      }
       if (e.isTrusted && lastFastTapEl) {
         const isTargetSame = Boolean(clickTargetEl === lastFastTapEl || e.target === lastFastTapEl || (typeof lastFastTapEl.contains === 'function' && lastFastTapEl.contains(clickTargetEl || e.target)));
         const nearLastFastTap = Boolean(lastFastTapPos && typeof e.clientX === 'number' && typeof e.clientY === 'number' && Math.abs(e.clientX - lastFastTapPos.x) < 28 && Math.abs(e.clientY - lastFastTapPos.y) < 28);
@@ -26116,19 +26609,422 @@
       toast(telemetry);
     });
 
+    const _offlineSlicePrefetchState = {
+      running: false,
+      pausedReason: '',
+      generation: 0,
+      abortController: null,
+      resumeTimer: null,
+      pendingTrackIds: [],
+      completedCount: 0,
+      failedCount: 0,
+      providerCooldownUntil: {}
+    };
+    async function collectSliceCachedTrackIdSet(candidateList) {
+      const cachedIds = new Set();
+      const tracks = Array.isArray(candidateList) ? candidateList : [];
+      const lib = typeof NocturneLibrary !== 'undefined' ? NocturneLibrary : (typeof library !== 'undefined' ? library : null);
+      if (!tracks.length || !lib || typeof lib.historyTrackKey !== 'function') return cachedIds;
+      const keyToTrackIds = new Map();
+      for (let i = 0; i < tracks.length; i++) {
+        const tr = tracks[i];
+        if (!tr || tr.id == null) continue;
+        const key = lib.historyTrackKey(tr);
+        if (!key) continue;
+        let arr = keyToTrackIds.get(key);
+        if (!arr) { arr = []; keyToTrackIds.set(key, arr); }
+        arr.push(tr);
+        if (tr.firstSliceCached === true) cachedIds.add(String(tr.id));
+      }
+      if (typeof sliceCacheTransaction === 'function' && typeof sliceCacheRequest === 'function') {
+        try {
+          const store = sliceCacheTransaction('readonly');
+          if (store && typeof store.getAllKeys === 'function') {
+            const keys = await sliceCacheRequest(store.getAllKeys());
+            if (Array.isArray(keys)) {
+              for (let ki = 0; ki < keys.length; ki++) {
+                const matched = keyToTrackIds.get(String(keys[ki]));
+                if (matched) {
+                  for (let mi = 0; mi < matched.length; mi++) {
+                    matched[mi].firstSliceCached = true;
+                    cachedIds.add(String(matched[mi].id));
+                  }
+                }
+              }
+              return cachedIds;
+            }
+          }
+        } catch (_) {}
+      }
+      if (typeof getCachedFirstSlice === 'function') {
+        for (let i = 0; i < tracks.length; i++) {
+          const tr = tracks[i];
+          if (!tr || tr.id == null || cachedIds.has(String(tr.id))) continue;
+          try {
+            const hit = await getCachedFirstSlice(tr);
+            if (hit && hit.size > 0) {
+              tr.firstSliceCached = true;
+              cachedIds.add(String(tr.id));
+            }
+          } catch (_) {}
+        }
+      }
+      return cachedIds;
+    }
+    function buildOfflinePrefetchCandidates(maxLookahead) {
+      const limit = Math.max(1, Math.min(12, Number(maxLookahead) || 6));
+      let baseQueue = (typeof queueTracks === 'function') ? queueTracks() : [];
+      if ((!baseQueue || !baseQueue.length) && Array.isArray(state && state.queue) && state.queue.length) {
+        baseQueue = state.queue.slice();
+      }
+      if ((!baseQueue || !baseQueue.length) && Array.isArray(state && state.tracks) && state.tracks.length) {
+        const curIdx = state.currentId != null
+          ? state.tracks.findIndex(t => t && String(t.id) === String(state.currentId))
+          : -1;
+        const startAt = curIdx >= 0 ? curIdx + 1 : 0;
+        baseQueue = state.tracks.slice(startAt, startAt + limit * 2);
+      }
+      const out = [];
+      const seen = new Set();
+      for (let i = 0; i < baseQueue.length && out.length < limit; i++) {
+        const tr = baseQueue[i];
+        if (!tr || tr.id == null) continue;
+        const tid = String(tr.id);
+        if (seen.has(tid)) continue;
+        if (state && state.currentId != null && tid === String(state.currentId)) continue;
+        if (tr.source !== 'google' && tr.source !== 'onedrive') continue;
+        const fmt = String(tr.format || tr.title || '').toUpperCase();
+        if (tr.isDsd || fmt.indexOf('DSD') !== -1 || fmt.indexOf('DSF') !== -1 || fmt.indexOf('DFF') !== -1) continue;
+        seen.add(tid);
+        out.push(tr);
+      }
+      return out;
+    }
+    function pauseOfflineQueuePrefetch(reason) {
+      const pReason = String(reason || 'paused');
+      _offlineSlicePrefetchState.pausedReason = pReason;
+      _offlineSlicePrefetchState.generation++;
+      _offlineSlicePrefetchState.running = false;
+      if (_offlineSlicePrefetchState.resumeTimer && typeof clearTimeout === 'function') {
+        clearTimeout(_offlineSlicePrefetchState.resumeTimer);
+        _offlineSlicePrefetchState.resumeTimer = null;
+      }
+      if (_offlineSlicePrefetchState.abortController) {
+        try { _offlineSlicePrefetchState.abortController.abort(pReason); } catch (_) {}
+        _offlineSlicePrefetchState.abortController = null;
+      }
+    }
+    function resumeOfflineQueuePrefetch() {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+      if (typeof document !== 'undefined' && document.hidden) return false;
+      if (state && state.isPlaybackLoading) return false;
+      if (!_offlineSlicePrefetchState.pendingTrackIds.length) return false;
+      if (_offlineSlicePrefetchState.running) return true;
+      if (_offlineSlicePrefetchState.resumeTimer && typeof clearTimeout === 'function') {
+        clearTimeout(_offlineSlicePrefetchState.resumeTimer);
+      }
+      _offlineSlicePrefetchState.resumeTimer = setTimeout(() => {
+        _offlineSlicePrefetchState.resumeTimer = null;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (state && state.isPlaybackLoading) return;
+        const pendingTracks = _offlineSlicePrefetchState.pendingTrackIds
+          .map(id => (typeof trackById === 'function' ? trackById(id) : (Array.isArray(state && state.tracks) ? state.tracks.find(t => t && String(t.id) === String(id)) : null)))
+          .filter(Boolean);
+        if (pendingTracks.length) {
+          prefetchQueueFirstSlices(pendingTracks, { fromResume: true }).catch(() => {});
+        }
+      }, 350);
+      return true;
+    }
+    async function prefetchQueueFirstSlices(candidateQueue, options) {
+      const opts = (options && typeof options === 'object') ? options : {};
+      const lib = typeof NocturneLibrary !== 'undefined' ? NocturneLibrary : (typeof library !== 'undefined' ? library : null);
+      if (!lib || typeof lib.fetchAudioFirstSlice !== 'function' || typeof cacheFirstSlice !== 'function') return { completed: 0, failed: 0, paused: false };
+      const candidates = (Array.isArray(candidateQueue) && candidateQueue.length)
+        ? candidateQueue
+        : buildOfflinePrefetchCandidates(opts.maxLookahead || 6);
+      if (!candidates.length) {
+        _offlineSlicePrefetchState.pendingTrackIds = [];
+        return { completed: 0, failed: 0, paused: false };
+      }
+      _offlineSlicePrefetchState.generation++;
+      const myGen = _offlineSlicePrefetchState.generation;
+      if (_offlineSlicePrefetchState.abortController) {
+        try { _offlineSlicePrefetchState.abortController.abort('superseded'); } catch (_) {}
+      }
+      const ctrl = (typeof AbortController === 'function') ? new AbortController() : null;
+      _offlineSlicePrefetchState.abortController = ctrl;
+      _offlineSlicePrefetchState.running = true;
+      _offlineSlicePrefetchState.pausedReason = '';
+      if (!opts.fromResume) {
+        _offlineSlicePrefetchState.completedCount = 0;
+        _offlineSlicePrefetchState.failedCount = 0;
+      }
+      const cachedIds = await collectSliceCachedTrackIdSet(candidates);
+      if (myGen !== _offlineSlicePrefetchState.generation) return { completed: 0, failed: 0, paused: true };
+      const queueTargets = [];
+      for (let i = 0; i < candidates.length; i++) {
+        const tr = candidates[i];
+        if (!tr || tr.id == null || cachedIds.has(String(tr.id))) continue;
+        queueTargets.push(tr);
+      }
+      _offlineSlicePrefetchState.pendingTrackIds = queueTargets.map(t => String(t.id));
+      if (!queueTargets.length) {
+        _offlineSlicePrefetchState.running = false;
+        _offlineSlicePrefetchState.abortController = null;
+        return { completed: 0, failed: 0, paused: false };
+      }
+      const netTier = String((state.networkProfile && state.networkProfile.tier) || 'high-speed').toLowerCase();
+      const isSaveData = Boolean(typeof navigator !== 'undefined' && navigator.connection && navigator.connection.saveData);
+      const isPlayingNow = Boolean(audio && !audio.paused);
+      const concEval = (typeof lib.evaluateCachePipelineConcurrency === 'function')
+        ? lib.evaluateCachePipelineConcurrency(isPlayingNow, netTier)
+        : { maxConcurrent: isPlayingNow ? 1 : 2 };
+      const workerCount = (isPlayingNow || (typeof IS_LEGACY_ANDROID !== 'undefined' && IS_LEGACY_ANDROID) || (state && state.fiioDapMode) || isSaveData || netTier === 'constrained')
+        ? 1
+        : Math.max(1, Math.min(2, Number(concEval.maxConcurrent) || 2));
+      const waitWhileYielded = async function (src) {
+        for (let w = 0; w < 24; w++) {
+          if (myGen !== _offlineSlicePrefetchState.generation || (ctrl && ctrl.signal && ctrl.signal.aborted)) return false;
+          const flags = {
+            isOffline: typeof navigator !== 'undefined' && navigator.onLine === false,
+            isHidden: typeof document !== 'undefined' && document.hidden === true,
+            isPlaybackLoading: Boolean(state && state.isPlaybackLoading),
+            isUserScrolling: typeof isUserScrolling !== 'undefined' ? Boolean(isUserScrolling) : false,
+            pendingBackgroundRender: typeof pendingBackgroundTrackRender !== 'undefined' ? Boolean(pendingBackgroundTrackRender) : false,
+            lastSearchInputAt: (state && Number(state._lastSearchInputAt)) || 0
+          };
+          const yieldRes = (typeof lib.shouldYieldBackgroundPrefetch === 'function')
+            ? lib.shouldYieldBackgroundPrefetch(flags)
+            : { yield: flags.isOffline || flags.isHidden || flags.isPlaybackLoading, reason: 'yield' };
+          if (yieldRes.yield && (yieldRes.reason === 'offline' || yieldRes.reason === 'hidden' || yieldRes.reason === 'playback_loading')) {
+            _offlineSlicePrefetchState.pausedReason = yieldRes.reason;
+            return false;
+          }
+          const cooldownUntil = src ? (Number(_offlineSlicePrefetchState.providerCooldownUntil[src]) || 0) : 0;
+          const cooldownRem = cooldownUntil > Date.now() ? Math.min(8000, cooldownUntil - Date.now()) : 0;
+          if (!yieldRes.yield && cooldownRem <= 0) return true;
+          const sleepMs = Math.max(yieldRes.yield ? 500 : 0, cooldownRem);
+          await new Promise(resolve => setTimeout(resolve, sleepMs));
+        }
+        if (myGen === _offlineSlicePrefetchState.generation && !(ctrl && ctrl.signal && ctrl.signal.aborted) && !_offlineSlicePrefetchState.pausedReason) {
+          _offlineSlicePrefetchState.pausedReason = 'yielded';
+        }
+        return false;
+      };
+      const authExpiredSources = {};
+      let cursor = 0;
+      const updatePrefetchStatusUi = function () {
+        const statusEl = typeof $ === 'function' ? $('prefetch-queue-status') : null;
+        if (!statusEl) return;
+        const done = _offlineSlicePrefetchState.completedCount;
+        const rem = _offlineSlicePrefetchState.pendingTrackIds.length;
+        statusEl.textContent = `⚡ Nạp lát đầu Offline: ${done} xong · ${rem} còn lại`;
+        statusEl.classList.remove('hidden');
+      };
+      const runOneTrack = async function (tr) {
+        if (!tr) return true;
+        if (!tr.remoteId) {
+          if (tr.id != null) {
+            _offlineSlicePrefetchState.pendingTrackIds = _offlineSlicePrefetchState.pendingTrackIds.filter(id => id !== String(tr.id));
+          }
+          return true;
+        }
+        if (authExpiredSources[tr.source]) return true;
+        const isLargeLossless = Number(tr.size) > 4 * 1024 * 1024 && /^(flac|wav|aiff|aif|alac|m4a|ape|wv)$/i.test(String(tr.format || ''));
+        const initBytes = isLargeLossless ? (2 * 1024 * 1024) : 0;
+        const cacheLimitBytes = 4 * 1024 * 1024;
+        const provider = tr.source === 'google' ? 'Google Drive' : 'OneDrive';
+        let authRefreshedOnce = false;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const canProceed = await waitWhileYielded(tr.source);
+          if (!canProceed || myGen !== _offlineSlicePrefetchState.generation) return false;
+          try {
+            let targetUrl = '';
+            let headers = {};
+            if (tr.source === 'google') {
+              const gId = (tr.targetRemoteId && tr.targetRemoteId !== tr.remoteId) ? tr.targetRemoteId : tr.remoteId;
+              targetUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(gId)}?alt=media&supportsAllDrives=true`;
+              const tok = (typeof ensureGoogleToken === 'function') ? await ensureGoogleToken(false) : (state && state.googleToken);
+              if (!tok) throw Object.assign(new Error('Missing Google token'), { status: 401 });
+              headers = { Authorization: `Bearer ${tok}` };
+            } else {
+              const directUrl = (tr.downloadUrl && tr.downloadUrlAt)
+                ? tr.downloadUrl
+                : ((typeof resolveMicrosoftDownloadUrl === 'function') ? await resolveMicrosoftDownloadUrl(tr).catch(() => '') : '');
+              if (directUrl) {
+                targetUrl = directUrl;
+              } else {
+                const msTok = (typeof getMicrosoftToken === 'function') ? await getMicrosoftToken(false, false) : (state && state.microsoftAccessToken);
+                if (!msTok) throw Object.assign(new Error('Missing Microsoft token'), { status: 401 });
+                targetUrl = tr.remoteDriveId
+                  ? `https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(tr.remoteDriveId)}/items/${encodeURIComponent(tr.remoteId)}/content`
+                  : `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(tr.remoteId)}/content`;
+                headers = { Authorization: `Bearer ${msTok}` };
+              }
+            }
+            let sliceRes;
+            try {
+              sliceRes = await lib.fetchAudioFirstSlice(targetUrl, {
+                headers,
+                signal: ctrl ? ctrl.signal : undefined,
+                expectedTotalBytes: Number(tr.size) || 0,
+                initialSliceBytes: initBytes,
+                maxAttempts: 1
+              }, provider);
+            } catch (err) {
+              const st = Number(err && err.status) || 0;
+              if ((st === 401 || st === 403 || st === 404 || st === 410) && !authRefreshedOnce) {
+                if (tr.source === 'google' && (st === 401 || st === 403) && typeof ensureGoogleToken === 'function') {
+                  authRefreshedOnce = true;
+                  const freshTok = await ensureGoogleToken(true);
+                  sliceRes = await lib.fetchAudioFirstSlice(targetUrl, {
+                    headers: { Authorization: `Bearer ${freshTok}` },
+                    signal: ctrl ? ctrl.signal : undefined,
+                    expectedTotalBytes: Number(tr.size) || 0,
+                    initialSliceBytes: initBytes,
+                    maxAttempts: 1
+                  }, provider);
+                } else if (tr.source === 'onedrive') {
+                  authRefreshedOnce = true;
+                  const isGraph = (typeof isGraphContentUrl === 'function') ? isGraphContentUrl(targetUrl) : (targetUrl.indexOf('https://graph.microsoft.com/') === 0);
+                  let retryUrl = targetUrl;
+                  let retryHeaders = headers;
+                  if (!isGraph) {
+                    tr.downloadUrl = '';
+                    tr.downloadUrlAt = 0;
+                    const freshDirect = (typeof resolveMicrosoftDownloadUrl === 'function') ? await resolveMicrosoftDownloadUrl(tr).catch(() => '') : '';
+                    if (freshDirect && freshDirect !== targetUrl) {
+                      retryUrl = freshDirect;
+                      retryHeaders = {};
+                    } else if (typeof getMicrosoftToken === 'function') {
+                      const freshMs = await getMicrosoftToken(false, true);
+                      retryUrl = tr.remoteDriveId
+                        ? `https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(tr.remoteDriveId)}/items/${encodeURIComponent(tr.remoteId)}/content`
+                        : `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(tr.remoteId)}/content`;
+                      retryHeaders = { Authorization: `Bearer ${freshMs}` };
+                    }
+                  } else if ((st === 401 || st === 403) && typeof getMicrosoftToken === 'function') {
+                    const freshMs = await getMicrosoftToken(false, true);
+                    retryHeaders = { Authorization: `Bearer ${freshMs}` };
+                  } else {
+                    throw err;
+                  }
+                  sliceRes = await lib.fetchAudioFirstSlice(retryUrl, {
+                    headers: retryHeaders,
+                    signal: ctrl ? ctrl.signal : undefined,
+                    expectedTotalBytes: Number(tr.size) || 0,
+                    initialSliceBytes: initBytes,
+                    maxAttempts: 1
+                  }, provider);
+                } else {
+                  throw err;
+                }
+              } else {
+                throw err;
+              }
+            }
+            if (myGen !== _offlineSlicePrefetchState.generation || (ctrl && ctrl.signal && ctrl.signal.aborted)) return false;
+            if (sliceRes && sliceRes.blob && sliceRes.blob.size > 0) {
+              const normBlob = (typeof lib.normalizeAudioBlob === 'function')
+                ? lib.normalizeAudioBlob(sliceRes.blob, tr.name || `${tr.title}.${String(tr.format || '').toLowerCase()}`, sliceRes.blob.type)
+                : sliceRes.blob;
+              await cacheFirstSlice(tr, normBlob, sliceRes.totalBytes, cacheLimitBytes);
+              _offlineSlicePrefetchState.completedCount++;
+              _offlineSlicePrefetchState.pendingTrackIds = _offlineSlicePrefetchState.pendingTrackIds.filter(id => id !== String(tr.id));
+              updatePrefetchStatusUi();
+            }
+            return true;
+          } catch (err) {
+            if ((err && (err.name === 'AbortError' || err.aborted === true)) || (ctrl && ctrl.signal && ctrl.signal.aborted) || myGen !== _offlineSlicePrefetchState.generation) {
+              return false;
+            }
+            const status = Number(err && err.status) || 0;
+            if (status === 401 || status === 403) {
+              authExpiredSources[tr.source] = true;
+              _offlineSlicePrefetchState.failedCount++;
+              _offlineSlicePrefetchState.pendingTrackIds = _offlineSlicePrefetchState.pendingTrackIds.filter(id => id !== String(tr.id));
+              return true;
+            }
+            const isRetryable = (typeof lib.isFetchAudioRetryable === 'function' ? lib.isFetchAudioRetryable(err) : false) || status === 429 || (status >= 500 && status <= 599);
+            if (!isRetryable || attempt >= 2) {
+              _offlineSlicePrefetchState.failedCount++;
+              _offlineSlicePrefetchState.pendingTrackIds = _offlineSlicePrefetchState.pendingTrackIds.filter(id => id !== String(tr.id));
+              return true;
+            }
+            const delayMs = (typeof lib.computePrefetchBackoffDelayMs === 'function')
+              ? lib.computePrefetchBackoffDelayMs(attempt, err && err.retryAfterMs)
+              : 1500;
+            if (status === 429 || status === 503) {
+              _offlineSlicePrefetchState.providerCooldownUntil[tr.source] = Date.now() + delayMs;
+            }
+            await new Promise(resolve => setTimeout(resolve, delayMs));
+          }
+        }
+        return true;
+      };
+      const workerLoop = async function () {
+        while (cursor < queueTargets.length) {
+          if (myGen !== _offlineSlicePrefetchState.generation || (ctrl && ctrl.signal && ctrl.signal.aborted)) return;
+          if (_offlineSlicePrefetchState.pausedReason) return;
+          if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+            _offlineSlicePrefetchState.pausedReason = 'offline';
+            return;
+          }
+          if (typeof document !== 'undefined' && document.hidden) {
+            _offlineSlicePrefetchState.pausedReason = 'hidden';
+            return;
+          }
+          if (state && state.isPlaybackLoading) {
+            _offlineSlicePrefetchState.pausedReason = 'playback_loading';
+            return;
+          }
+          const idx = cursor++;
+          const ranOk = await runOneTrack(queueTargets[idx]);
+          if (ranOk === false || _offlineSlicePrefetchState.pausedReason) return;
+        }
+      };
+      try {
+        const workers = [];
+        for (let wi = 0; wi < workerCount; wi++) workers.push(workerLoop());
+        await Promise.all(workers);
+      } finally {
+        if (myGen === _offlineSlicePrefetchState.generation) {
+          _offlineSlicePrefetchState.running = false;
+          if (_offlineSlicePrefetchState.abortController === ctrl) _offlineSlicePrefetchState.abortController = null;
+          const pReason = _offlineSlicePrefetchState.pausedReason;
+          const isOnlineNow = (typeof navigator === 'undefined' || navigator.onLine !== false);
+          const isVisibleNow = (typeof document === 'undefined' || !document.hidden);
+          const isLoadingNow = Boolean(state && state.isPlaybackLoading);
+          if (_offlineSlicePrefetchState.pendingTrackIds.length > 0 && isOnlineNow && isVisibleNow) {
+            if ((pReason === 'playback_loading' && !isLoadingNow) || pReason === 'yielded') {
+              if (typeof resumeOfflineQueuePrefetch === 'function') resumeOfflineQueuePrefetch();
+            }
+          }
+        }
+      }
+      return {
+        completed: _offlineSlicePrefetchState.completedCount,
+        failed: _offlineSlicePrefetchState.failedCount,
+        paused: Boolean(_offlineSlicePrefetchState.pausedReason)
+      };
+    }
+
     /* $('schedule-prefetch-queue-btn')?.addEventListener('click' */ safeOn($('schedule-prefetch-queue-btn'), 'click', async () => {
       const lib = typeof NocturneLibrary !== 'undefined' ? NocturneLibrary : library;
       if (!lib || typeof lib.scheduleOfflineQueuePrefetch !== 'function') {
         toast('Công cụ lập lịch nạp ngầm hàng đợi chưa sẵn sàng.');
         return;
       }
-      const cached = new Set(Array.from(state.objectUrls || []));
-      const report = lib.scheduleOfflineQueuePrefetch(state.queue, state.currentId, cached, {
+      const candidates = buildOfflinePrefetchCandidates(6);
+      const cached = await collectSliceCachedTrackIdSet(candidates);
+      const report = lib.scheduleOfflineQueuePrefetch(candidates, state.currentId, cached, {
         isAudioPlaying: audio && !audio.paused,
         networkTier: (state.networkProfile && state.networkProfile.tier) || 'high-speed',
         favorites: state.favorites,
         ratings: state.trackRatings,
-        maxLookahead: 5
+        maxLookahead: 6
       });
       const statusEl = $('prefetch-queue-status');
       const telemetry = lib.formatPrefetchQueueTelemetry(report);
@@ -26137,6 +27033,9 @@
         statusEl.classList.remove('hidden');
       }
       toast(telemetry);
+      if (report && Array.isArray(report.tasks) && report.tasks.length > 0) {
+        prefetchQueueFirstSlices(report.tasks.map(t => t.track).filter(Boolean)).catch(() => {});
+      }
     });
 
     /* $('export-config-btn')?.addEventListener('click' */ safeOn($('export-config-btn'), 'click', () => {
@@ -27762,12 +28661,32 @@
       const oldUri = prevTrack.uri ? String(prevTrack.uri).trim() : '';
       const oldPath = prevTrack.path ? String(prevTrack.path).trim() : '';
       const oldName = prevTrack.name ? String(prevTrack.name).trim() : '';
+      const clearRescanStaleCoverMap = function (tr, staleCov) {
+        if (!staleCov || staleCov === '♫') return;
+        if (typeof state !== 'undefined' && state && state.albumCovers && typeof library !== 'undefined' && library && typeof library.buildAlbumKey === 'function') {
+          const ak = library.buildAlbumKey(tr);
+          if (ak && state.albumCovers.get(ak) === staleCov) {
+            state.albumCovers.delete(ak);
+            if (typeof saveAlbumCoversCache === 'function') saveAlbumCoversCache();
+          }
+        }
+      };
+      const purgeRescanLyricsVault = function (tid) {
+        if (!tid || typeof localStorage === 'undefined' || typeof localStorage.removeItem !== 'function') return;
+        try {
+          localStorage.removeItem('nocturne-lyrics-vault-' + tid);
+          localStorage.removeItem('nocturne-lyrics-' + tid);
+        } catch (_) {}
+      };
       if (normUri) {
         if (oldUri && oldUri !== normUri) {
           existingUris.delete(oldUri);
           existingByUri.delete(oldUri);
           if (prevTrack.url && prevTrack.url.indexOf('/local-media?uri=') !== -1) prevTrack.url = '';
-          if (prevTrack.cover && prevTrack.cover.indexOf('/local-cover?uri=') !== -1) prevTrack.cover = '';
+          if (prevTrack.cover && prevTrack.cover.indexOf('/local-cover?uri=') !== -1) {
+            clearRescanStaleCoverMap(prevTrack, prevTrack.cover);
+            prevTrack.cover = '';
+          }
           prevTrack._localAccessError = null;
           prevTrack._pathFallbackRetriedGen = 0;
         }
@@ -27781,10 +28700,15 @@
           existingPaths.delete(oldPath);
           existingByPath.delete(oldPath);
           if (prevTrack.url && prevTrack.url.indexOf('/local-media?path=') !== -1) prevTrack.url = '';
-          if (prevTrack.cover && prevTrack.cover.indexOf('/local-cover?') !== -1) prevTrack.cover = '';
+          if (prevTrack.cover && prevTrack.cover.indexOf('/local-cover?') !== -1) {
+            clearRescanStaleCoverMap(prevTrack, prevTrack.cover);
+            prevTrack.cover = '';
+          }
           if (prevTrack.lyricsSource === 'local-sidecar' || prevTrack.lyricsSource === 'sidecar') {
             prevTrack.lyricsText = '';
             prevTrack.lyricsSource = '';
+            prevTrack.lyricsVaultEntry = null;
+            purgeRescanLyricsVault(prevTrack.id);
           }
           prevTrack._localAccessError = null;
           prevTrack._pathFallbackRetriedGen = 0;
@@ -27806,6 +28730,8 @@
         if (prevTrack.lyricsSource === 'local-sidecar' || prevTrack.lyricsSource === 'sidecar') {
           prevTrack.lyricsText = '';
           prevTrack.lyricsSource = '';
+          prevTrack.lyricsVaultEntry = null;
+          purgeRescanLyricsVault(prevTrack.id);
         }
       }
       const incomingSize = Number(file.size) || 0;
@@ -27821,10 +28747,15 @@
         (incomingSize > 0 && prevSize > 0 && incomingSize !== prevSize)
       );
       if (fileModifiedOnDisk) {
-        if (prevTrack.cover && prevTrack.cover.indexOf('/local-cover?') !== -1) prevTrack.cover = '';
-        if (!prevTrack.isCue && (prevTrack.lyricsSource === 'local-sidecar' || prevTrack.lyricsSource === 'sidecar')) {
+        if (prevTrack.cover && prevTrack.cover.indexOf('/local-cover?') !== -1) {
+          clearRescanStaleCoverMap(prevTrack, prevTrack.cover);
+          prevTrack.cover = '';
+        }
+        if (!prevTrack.isCue && prevTrack.lyricsSource !== 'manual') {
           prevTrack.lyricsText = '';
           prevTrack.lyricsSource = '';
+          prevTrack.lyricsVaultEntry = null;
+          purgeRescanLyricsVault(prevTrack.id);
         }
       }
       if (incomingLm > 0 && incomingLm !== prevLm) prevTrack.lastModified = incomingLm;
@@ -27845,10 +28776,34 @@
       if (!prevTrack.isCue && file.albumArtist && file.albumArtist !== '<unknown>' && (fileModifiedOnDisk || !prevTrack.albumArtist)) prevTrack.albumArtist = String(file.albumArtist).trim();
       if (!prevTrack.isCue && file.title && file.title !== '<unknown>' && (fileModifiedOnDisk || !prevTrack.title || prevTrack.title === prevTrack.name || prevTrack.title === oldName)) prevTrack.title = String(file.title).trim();
       const incomingCovVer = file._coverVersion ? String(file._coverVersion) : '';
-      if (incomingCovVer && String(prevTrack._coverVersion || '') !== incomingCovVer) {
+      const coverVerChanged = Boolean(incomingCovVer && String(prevTrack._coverVersion || '') !== incomingCovVer);
+      if (coverVerChanged) {
         prevTrack._coverVersion = incomingCovVer;
-        if (prevTrack.cover && prevTrack.cover.indexOf('/local-cover?') !== -1) prevTrack.cover = '';
+        if (prevTrack.cover && prevTrack.cover.indexOf('/local-cover?') !== -1) {
+          clearRescanStaleCoverMap(prevTrack, prevTrack.cover);
+          prevTrack.cover = '';
+        }
         if (typeof fiioScanUpgradedCount === 'number') fiioScanUpgradedCount++;
+      }
+      if ((fileModifiedOnDisk || coverVerChanged) && typeof library !== 'undefined' && library && typeof library.buildFiioCoverUrl === 'function') {
+        const rebuiltCover = library.buildFiioCoverUrl(prevTrack);
+        if (rebuiltCover && (!prevTrack.cover || prevTrack.cover.indexOf('/local-cover?') !== -1)) {
+          prevTrack.cover = rebuiltCover;
+          if (typeof syncAlbumCoversImmediate === 'function') syncAlbumCoversImmediate(rebuiltCover, prevTrack, { force: true });
+          if (coverVerChanged && typeof state !== 'undefined' && state && Array.isArray(state.tracks) && typeof library.buildAlbumKey === 'function') {
+            const targetAk = library.buildAlbumKey(prevTrack);
+            for (let si = 0; si < state.tracks.length; si++) {
+              const sib = state.tracks[si];
+              if (!sib || sib === prevTrack || sib.source !== 'local') continue;
+              if (library.buildAlbumKey(sib) !== targetAk) continue;
+              sib._coverVersion = incomingCovVer;
+              if (!sib.cover || String(sib.cover).indexOf('/local-cover?') !== -1) {
+                const sibCov = library.buildFiioCoverUrl(sib);
+                if (sibCov) sib.cover = sibCov;
+              }
+            }
+          }
+        }
       }
       if (fileModifiedOnDisk && typeof fiioScanUpgradedCount === 'number') fiioScanUpgradedCount++;
       if (typeof restoreLocalTrackUrlSync === 'function') restoreLocalTrackUrlSync(prevTrack);
@@ -29405,7 +30360,85 @@
       }
       return Promise.resolve(state.context.resume()).catch(() => {});
     }
+    function attachReliableTransportTap(el) {
+      if (!el || el._reliableTransportTapBound || typeof el.addEventListener !== 'function') return;
+      el._reliableTransportTapBound = true;
+      let startX = 0, startY = 0, startAt = 0, tracking = false;
+      el.addEventListener('pointerdown', e => {
+        if (e && e.pointerType && e.pointerType !== 'touch') {
+          if (!el._touchTapHandledAt || (Date.now() - el._touchTapHandledAt) >= 1200) {
+            el._touchTapGhostPending = false;
+            if (typeof state === 'object' && state && (!state._lastPlayPauseTouchExecAt || (Date.now() - state._lastPlayPauseTouchExecAt) >= 1200)) state._playPauseGhostPending = false;
+          }
+        }
+      }, { passive: true });
+      el.addEventListener('touchstart', e => {
+        if (!el._touchTapHandledAt || (Date.now() - el._touchTapHandledAt) >= 300) {
+          el._touchTapGhostPending = false;
+        }
+        if (e.touches && e.touches.length === 1) {
+          startX = e.touches[0].clientX;
+          startY = e.touches[0].clientY;
+          startAt = Date.now();
+          tracking = true;
+        } else {
+          tracking = false;
+        }
+      }, { passive: true });
+      el.addEventListener('touchcancel', () => { tracking = false; }, { passive: true });
+      el.addEventListener('touchend', e => {
+        if (!tracking || !e.changedTouches || e.changedTouches.length !== 1) { tracking = false; return; }
+        tracking = false;
+        const t = e.changedTouches[0];
+        const dx = Math.abs(t.clientX - startX);
+        const dy = Math.abs(t.clientY - startY);
+        const dt = Date.now() - startAt;
+        if (dx < 24 && dy < 24 && dt < 700 && !el.disabled) {
+          if (e.cancelable && typeof e.preventDefault === 'function') e.preventDefault();
+          if (typeof e.stopPropagation === 'function') e.stopPropagation();
+          const nowTap = Date.now();
+          const isPlayPauseBtn = (el.id === 'play-button' || el.id === 'room-play' || el.id === 'mini-play' || el.id === 'fullscreen-play-btn');
+          const bounceMs = isPlayPauseBtn ? 260 : 120;
+          if (el._lastTransportTapExecAt && (nowTap - el._lastTransportTapExecAt) < bounceMs) return;
+          const tapSeq = (el._touchTapSeq || 0) + 1;
+          el._touchTapSeq = tapSeq;
+          el._lastTransportTapExecAt = nowTap;
+          el._touchTapGhostPending = true;
+          el._touchTapHandledAt = nowTap;
+          if (isPlayPauseBtn && typeof state === 'object' && state) {
+            state._lastPlayPauseTouchExecAt = nowTap;
+            state._playPauseGhostPending = true;
+          }
+          el.click();
+          const afterTap = Date.now();
+          if (el._touchTapSeq === tapSeq) {
+            el._touchTapHandledAt = afterTap;
+          }
+          el._lastTransportTapExecAt = afterTap;
+          if (isPlayPauseBtn && typeof state === 'object' && state) {
+            state._lastPlayPauseTouchExecAt = afterTap;
+          }
+        }
+      }, { passive: false });
+      el.addEventListener('click', e => {
+        if (e && e.isTrusted && el._touchTapGhostPending && el._touchTapHandledAt && (Date.now() - el._touchTapHandledAt) < 1500) {
+          el._touchTapGhostPending = false;
+          const isPlayPauseClick = (el.id === 'play-button' || el.id === 'room-play' || el.id === 'mini-play' || el.id === 'fullscreen-play-btn');
+          if (isPlayPauseClick && typeof state === 'object' && state) {
+            state._playPauseGhostPending = false;
+          }
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          if (typeof e.stopPropagation === 'function') e.stopPropagation();
+          if (typeof e.stopImmediatePropagation === 'function') e.stopImmediatePropagation();
+        }
+      }, true);
+    }
+    ['play-button', 'room-play', 'mini-play', 'fullscreen-play-btn', 'previous-button', 'next-button', 'room-previous', 'room-next', 'fullscreen-prev-btn', 'fullscreen-next-btn', 'sidebar-toggle', 'mini-next'].forEach(id => {
+      attachReliableTransportTap($(id));
+    });
     $('play-button').addEventListener('click', async () => {
+      const playEvt = (typeof window !== 'undefined' && window.event) ? window.event : null;
+      if (typeof shouldSuppressTrustedPlayPauseGhostClick === 'function' && shouldSuppressTrustedPlayPauseGhostClick($('play-button'), playEvt)) return;
       const nativeBpActiveNow = Boolean(
         state.isNativeBitPerfectPlaying ||
         (typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.isBitPerfectActive === 'function' && window.NocturneNative.isBitPerfectActive())
@@ -29618,71 +30651,23 @@
     });
     $('previous-button').addEventListener('click', () => playNext(-1));
     $('next-button').addEventListener('click', () => playNext(1));
-    $('room-play').addEventListener('click', () => $('play-button').click());
+    $('room-play').addEventListener('click', e => {
+      if (typeof shouldSuppressTrustedPlayPauseGhostClick === 'function' && shouldSuppressTrustedPlayPauseGhostClick($('room-play'), e)) return;
+      $('play-button').click();
+    });
     $('room-next').addEventListener('click', () => playNext(1));
     $('room-previous').addEventListener('click', () => playNext(-1));
     $('room-favorite').addEventListener('click', () => $('favorite-button').click());
-    function attachReliableTransportTap(el) {
-      if (!el || el._reliableTransportTapBound || typeof el.addEventListener !== 'function') return;
-      el._reliableTransportTapBound = true;
-      let startX = 0, startY = 0, startAt = 0, tracking = false;
-      el.addEventListener('pointerdown', e => {
-        if (e && e.pointerType && e.pointerType !== 'touch') {
-          if (!el._touchTapHandledAt || (Date.now() - el._touchTapHandledAt) >= 1200) {
-            el._touchTapGhostPending = false;
-          }
-        }
-      }, { passive: true });
-      el.addEventListener('touchstart', e => {
-        el._touchTapGhostPending = false;
-        if (e.touches && e.touches.length === 1) {
-          startX = e.touches[0].clientX;
-          startY = e.touches[0].clientY;
-          startAt = Date.now();
-          tracking = true;
-        } else {
-          tracking = false;
-        }
-      }, { passive: true });
-      el.addEventListener('touchcancel', () => { tracking = false; }, { passive: true });
-      el.addEventListener('touchend', e => {
-        if (!tracking || !e.changedTouches || e.changedTouches.length !== 1) { tracking = false; return; }
-        tracking = false;
-        const t = e.changedTouches[0];
-        const dx = Math.abs(t.clientX - startX);
-        const dy = Math.abs(t.clientY - startY);
-        const dt = Date.now() - startAt;
-        if (dx < 24 && dy < 24 && dt < 700 && !el.disabled) {
-          if (e.cancelable && typeof e.preventDefault === 'function') e.preventDefault();
-          if (typeof e.stopPropagation === 'function') e.stopPropagation();
-          const nowTap = Date.now();
-          const isPlayPauseBtn = (el.id === 'play-button' || el.id === 'room-play' || el.id === 'mini-play' || el.id === 'fullscreen-play-btn');
-          const bounceMs = isPlayPauseBtn ? 260 : 120;
-          if (el._lastTransportTapExecAt && (nowTap - el._lastTransportTapExecAt) < bounceMs) return;
-          el._lastTransportTapExecAt = nowTap;
-          el._touchTapGhostPending = true;
-          el._touchTapHandledAt = nowTap;
-          el.click();
-          const afterTap = Date.now();
-          el._touchTapHandledAt = afterTap;
-          el._lastTransportTapExecAt = afterTap;
-        }
-      }, { passive: false });
-      el.addEventListener('click', e => {
-        if (e && e.isTrusted && el._touchTapGhostPending && el._touchTapHandledAt && (Date.now() - el._touchTapHandledAt) < 1200) {
-          el._touchTapGhostPending = false;
-          e.preventDefault();
-          e.stopPropagation();
-          e.stopImmediatePropagation();
-        }
-      }, true);
-    }
-    ['play-button', 'room-play', 'mini-play', 'fullscreen-play-btn', 'previous-button', 'next-button', 'room-previous', 'room-next', 'fullscreen-prev-btn', 'fullscreen-next-btn', 'sidebar-toggle', 'mini-next'].forEach(id => {
-      attachReliableTransportTap($(id));
-    });
     window.onHardwarePlayPause = () => { const btn = $('play-button'); if (btn) btn.click(); };
     window.onHardwarePlay = () => {
-      if (state.isNativeBitPerfectPlaying && !state.isNativeBitPerfectPaused) return;
+      if (state.isNativeBitPerfectPlaying && !state.isNativeBitPerfectPaused) {
+        const hasActiveCheck = Boolean(typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.isBitPerfectActive === 'function');
+        if (!hasActiveCheck || window.NocturneNative.isBitPerfectActive()) return;
+        state.isNativeBitPerfectPlaying = false;
+        state.isNativeBitPerfectPaused = false;
+        state._bpRehydratedMatchedId = null;
+        state._bpRehydrationUnmatched = false;
+      }
       const activeEl = (state.activeDeck && state.activeDeck.element) ? state.activeDeck.element : (typeof audio !== 'undefined' ? audio : null);
       const sbEl = (typeof standbyAudio !== 'undefined' && standbyAudio) ? standbyAudio : null;
       const isDsdDecodingWait = Boolean(state.dsdWorker && (!activeEl || !activeEl.src || state.isPlaybackLoading));
@@ -29780,7 +30765,12 @@
       if (typeof syncPlaybackButtonsUi === 'function') syncPlaybackButtonsUi(false);
       else if (typeof $ === 'function' && $('play-button')) $('play-button').textContent = '▶';
       if (typeof updatePositionState === 'function') updatePositionState(true);
-      if (typeof navigator !== 'undefined' && 'mediaSession' in navigator && navigator.mediaSession) {
+      const isAndroidNativePauseHost = Boolean(
+        typeof window !== 'undefined' &&
+        (window.isNativeAndroid || (window.NocturneNative && typeof window.NocturneNative.isNativeAndroid === 'function' && window.NocturneNative.isNativeAndroid())) &&
+        window.NocturneNative
+      );
+      if (!isAndroidNativePauseHost && typeof navigator !== 'undefined' && 'mediaSession' in navigator && navigator.mediaSession) {
         try { navigator.mediaSession.playbackState = 'paused'; } catch (_) {}
       }
       if (curTrack && typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.updateMediaNotification === 'function') {
@@ -29965,7 +30955,10 @@
     const miniToggle = $('mini-player-toggle');
     if (miniToggle) miniToggle.addEventListener('click', () => toggleMiniPlayerHud());
     const miniPlay = $('mini-play');
-    if (miniPlay) miniPlay.addEventListener('click', () => $('play-button').click());
+    if (miniPlay) miniPlay.addEventListener('click', e => {
+      if (typeof shouldSuppressTrustedPlayPauseGhostClick === 'function' && shouldSuppressTrustedPlayPauseGhostClick(miniPlay, e)) return;
+      $('play-button').click();
+    });
     const miniNext = $('mini-next');
     if (miniNext) miniNext.addEventListener('click', () => $('next-button').click());
     const miniExpand = $('mini-expand');
@@ -29980,7 +30973,46 @@
     if (miniClose) miniClose.addEventListener('click', () => toggleMiniPlayerHud(false));
     const miniWf = $('mini-waveform');
     if (miniWf) {
-      const handleMiniSeek = (e) => {
+      let miniLastNativeSeekMs = 0;
+      let miniPendingNativeSeekTimer = null;
+      let miniPendingSeekPayload = null;
+      const clearMiniNativeSeekTimer = () => {
+        if (miniPendingNativeSeekTimer && typeof clearTimeout === 'function') {
+          clearTimeout(miniPendingNativeSeekTimer);
+        }
+        miniPendingNativeSeekTimer = null;
+      };
+      const flushMiniNativeSeek = (payload, immediate) => {
+        if (!payload || typeof window === 'undefined' || !window.NocturneNative || typeof window.NocturneNative.seekBitPerfectPlayback !== 'function') return;
+        const canThrottle = typeof Date !== 'undefined' && typeof Date.now === 'function' && typeof setTimeout === 'function';
+        const nowMs = canThrottle ? Date.now() : 0;
+        if (immediate || !canThrottle || miniLastNativeSeekMs === 0 || (nowMs - miniLastNativeSeekMs) >= 75) {
+          clearMiniNativeSeekTimer();
+          miniPendingSeekPayload = null;
+          window.NocturneNative.seekBitPerfectPlayback(payload.seekMs);
+          if (canThrottle) miniLastNativeSeekMs = nowMs;
+        } else {
+          miniPendingSeekPayload = payload;
+          if (!miniPendingNativeSeekTimer) {
+            const waitMs = Math.max(1, 75 - (nowMs - miniLastNativeSeekMs));
+            miniPendingNativeSeekTimer = setTimeout(() => {
+              miniPendingNativeSeekTimer = null;
+              const p = miniPendingSeekPayload;
+              miniPendingSeekPayload = null;
+              if (p && typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.seekBitPerfectPlayback === 'function') {
+                window.NocturneNative.seekBitPerfectPlayback(p.seekMs);
+                miniLastNativeSeekMs = Date.now();
+                state.lastBitPerfectPositionSec = p.absSec;
+                state.lastBitPerfectPositionAtMs = miniLastNativeSeekMs;
+                state._bpSeekHoldUntilMs = miniLastNativeSeekMs + 900;
+                state._bpSeekTargetSec = p.absSec;
+                if (typeof syncSeekUiAfterJump === 'function') syncSeekUiAfterJump(p.relSec, p.dur);
+              }
+            }, waitMs);
+          }
+        }
+      };
+      const handleMiniSeek = (e, immediateSeek) => {
         const curAudio = (state.activeDeck && state.activeDeck.element) ? state.activeDeck.element : audio;
         const curTrack = (typeof trackById === 'function' && state.currentId ? trackById(state.currentId) : null) || state.tracks.find(t => t.id === state.currentId);
         const isCue = Boolean(curTrack && curTrack.cueStart !== undefined && curTrack.duration);
@@ -30000,7 +31032,12 @@
           const cueOffset = (isCue && Number.isFinite(curTrack.cueStart) && curTrack.cueStart > 0) ? curTrack.cueStart : 0;
           const absSeekTime = cueOffset + seekTime;
           if ((state.isNativeBitPerfectPlaying || state.isNativeBitPerfectPaused) && typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.seekBitPerfectPlayback === 'function') {
-            window.NocturneNative.seekBitPerfectPlayback(Math.max(0, Math.round(absSeekTime * 1000)));
+            flushMiniNativeSeek({
+              seekMs: Math.max(0, Math.round(absSeekTime * 1000)),
+              absSec: absSeekTime,
+              relSec: seekTime,
+              dur
+            }, immediateSeek !== false);
             state.lastBitPerfectPositionSec = absSeekTime;
             state.lastBitPerfectPositionAtMs = Date.now();
             state._bpSeekHoldUntilMs = Date.now() + 900;
@@ -30016,7 +31053,7 @@
           renderWaveformSeekbar();
         }
       };
-      miniWf.addEventListener('click', handleMiniSeek);
+      miniWf.addEventListener('click', (e) => handleMiniSeek(e, true));
       miniWf.addEventListener('mousemove', (e) => {
         const rect = miniWf.getBoundingClientRect();
         if (typeof library !== 'undefined' && library && typeof library.calculateMiniHudScrubFraction === 'function') {
@@ -30025,12 +31062,18 @@
           state.miniHudHoverFraction = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
         }
         if (e.buttons === 1) {
-          handleMiniSeek(e);
+          handleMiniSeek(e, false);
         } else {
           renderWaveformSeekbar();
         }
       });
       miniWf.addEventListener('mouseleave', () => {
+        if (miniPendingNativeSeekTimer && miniPendingSeekPayload) {
+          flushMiniNativeSeek(miniPendingSeekPayload, true);
+        } else {
+          clearMiniNativeSeekTimer();
+          miniPendingSeekPayload = null;
+        }
         state.miniHudHoverFraction = null;
         renderWaveformSeekbar();
       });
@@ -30543,6 +31586,49 @@
       const hoverKey = opts.hoverKey || 'waveformHoverFraction';
       let isTouchScrubbing = false;
       let lastScrubFrac = 0;
+      let lastNativeSeekMs = 0;
+      let pendingNativeSeekTimer = null;
+      let pendingNativeSeekPayload = null;
+
+      const clearPendingTouchNativeSeek = () => {
+        if (pendingNativeSeekTimer && typeof clearTimeout === 'function') {
+          clearTimeout(pendingNativeSeekTimer);
+        }
+        pendingNativeSeekTimer = null;
+      };
+
+      const dispatchTouchNativeSeek = (payload, immediateSeek) => {
+        if (!payload || typeof window === 'undefined' || !window.NocturneNative || typeof window.NocturneNative.seekBitPerfectPlayback !== 'function') return;
+        const canThrottle = typeof Date !== 'undefined' && typeof Date.now === 'function' && typeof setTimeout === 'function';
+        const nowMs = canThrottle ? Date.now() : 0;
+        if (immediateSeek || !canThrottle || lastNativeSeekMs === 0 || (nowMs - lastNativeSeekMs) >= 75) {
+          clearPendingTouchNativeSeek();
+          pendingNativeSeekPayload = null;
+          window.NocturneNative.seekBitPerfectPlayback(payload.seekMs);
+          if (canThrottle) lastNativeSeekMs = nowMs;
+        } else {
+          pendingNativeSeekPayload = payload;
+          if (!pendingNativeSeekTimer) {
+            const waitMs = Math.max(1, 75 - (nowMs - lastNativeSeekMs));
+            pendingNativeSeekTimer = setTimeout(() => {
+              pendingNativeSeekTimer = null;
+              const p = pendingNativeSeekPayload;
+              pendingNativeSeekPayload = null;
+              if (p && typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.seekBitPerfectPlayback === 'function') {
+                window.NocturneNative.seekBitPerfectPlayback(p.seekMs);
+                lastNativeSeekMs = Date.now();
+                state.lastBitPerfectPositionSec = p.absSec;
+                state.lastBitPerfectPositionAtMs = lastNativeSeekMs;
+                state._bpSeekHoldUntilMs = lastNativeSeekMs + 900;
+                state._bpSeekTargetSec = p.absSec;
+                if (typeof syncSeek === 'function') syncSeek(Math.round(p.frac * 1000));
+                if (typeof syncSeekUiAfterJump === 'function') syncSeekUiAfterJump(p.targetTrackSec, p.dur);
+                if (typeof updatePositionState === 'function') updatePositionState(true);
+              }
+            }, waitMs);
+          }
+        }
+      };
 
       const resolveTouchMetrics = (clientX) => {
         const rect = canvasEl.getBoundingClientRect();
@@ -30559,7 +31645,7 @@
         return { rect, fraction, curAudio, curTrack, isCue, dur };
       };
 
-      const applyTouchScrub = (clientX, commitSeek) => {
+      const applyTouchScrub = (clientX, commitSeek, forceImmediateSeek) => {
         const m = resolveTouchMetrics(clientX);
         if (!m) return;
         lastScrubFrac = m.fraction;
@@ -30577,10 +31663,16 @@
           const cueOffset = (m.isCue && Number.isFinite(m.curTrack.cueStart) && m.curTrack.cueStart > 0) ? m.curTrack.cueStart : 0;
           const absSec = cueOffset + targetTrackSec;
           if ((state.isNativeBitPerfectPlaying || state.isNativeBitPerfectPaused) && typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.seekBitPerfectPlayback === 'function') {
-            window.NocturneNative.seekBitPerfectPlayback(Math.max(0, Math.round(absSec * 1000)));
+            dispatchTouchNativeSeek({
+              seekMs: Math.max(0, Math.round(absSec * 1000)),
+              absSec,
+              targetTrackSec,
+              dur: m.dur,
+              frac: m.fraction
+            }, Boolean(forceImmediateSeek));
             state.lastBitPerfectPositionSec = absSec;
-            state.lastBitPerfectPositionAtMs = Date.now();
-            state._bpSeekHoldUntilMs = Date.now() + 900;
+            state.lastBitPerfectPositionAtMs = (typeof Date !== 'undefined' && typeof Date.now === 'function') ? Date.now() : 0;
+            state._bpSeekHoldUntilMs = state.lastBitPerfectPositionAtMs + 900;
             state._bpSeekTargetSec = absSec;
             if (typeof syncSeek === 'function') syncSeek(Math.round(m.fraction * 1000));
             if (typeof syncSeekUiAfterJump === 'function') syncSeekUiAfterJump(targetTrackSec, m.dur);
@@ -30600,21 +31692,23 @@
         if (!e.touches || e.touches.length !== 1) return;
         isTouchScrubbing = true;
         state.isSeeking = true;
-        applyTouchScrub(e.touches[0].clientX, false);
+        applyTouchScrub(e.touches[0].clientX, false, false);
       }, { passive: true });
 
       canvasEl.addEventListener('touchmove', (e) => {
         if (!isTouchScrubbing || !e.touches || e.touches.length !== 1) return;
         if (e.cancelable) e.preventDefault();
         state.isSeeking = true;
-        applyTouchScrub(e.touches[0].clientX, true);
+        applyTouchScrub(e.touches[0].clientX, true, false);
       }, { passive: false });
 
       const finishTouchScrub = (e) => {
         if (!isTouchScrubbing) return;
         isTouchScrubbing = false;
+        clearPendingTouchNativeSeek();
+        pendingNativeSeekPayload = null;
         const t = e.changedTouches && e.changedTouches[0];
-        if (t) applyTouchScrub(t.clientX, true);
+        if (t) applyTouchScrub(t.clientX, true, true);
         else {
           const m = resolveTouchMetrics(0);
           if (m && m.dur > 0) {
@@ -30622,10 +31716,16 @@
             const cueOffset = (m.isCue && Number.isFinite(m.curTrack.cueStart) && m.curTrack.cueStart > 0) ? m.curTrack.cueStart : 0;
             const absSec = cueOffset + targetTrackSec;
             if ((state.isNativeBitPerfectPlaying || state.isNativeBitPerfectPaused) && typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.seekBitPerfectPlayback === 'function') {
-              window.NocturneNative.seekBitPerfectPlayback(Math.max(0, Math.round(absSec * 1000)));
+              dispatchTouchNativeSeek({
+                seekMs: Math.max(0, Math.round(absSec * 1000)),
+                absSec,
+                targetTrackSec,
+                dur: m.dur,
+                frac: lastScrubFrac
+              }, true);
               state.lastBitPerfectPositionSec = absSec;
-              state.lastBitPerfectPositionAtMs = Date.now();
-              state._bpSeekHoldUntilMs = Date.now() + 900;
+              state.lastBitPerfectPositionAtMs = (typeof Date !== 'undefined' && typeof Date.now === 'function') ? Date.now() : 0;
+              state._bpSeekHoldUntilMs = state.lastBitPerfectPositionAtMs + 900;
               state._bpSeekTargetSec = absSec;
               if (typeof syncSeek === 'function') syncSeek(Math.round(lastScrubFrac * 1000));
               if (typeof syncSeekUiAfterJump === 'function') syncSeekUiAfterJump(targetTrackSec, m.dur);
@@ -30649,6 +31749,46 @@
     const wfCanvas = document.getElementById('waveform-canvas');
     const wfTooltip = document.getElementById('waveform-hover-tooltip');
     if (wfCanvas) {
+      let wfLastNativeSeekMs = 0;
+      let wfPendingNativeSeekTimer = null;
+      let wfPendingSeekPayload = null;
+      const clearWfNativeSeekTimer = () => {
+        if (wfPendingNativeSeekTimer && typeof clearTimeout === 'function') {
+          clearTimeout(wfPendingNativeSeekTimer);
+        }
+        wfPendingNativeSeekTimer = null;
+      };
+      const dispatchWfNativeSeek = (payload, immediateSeek) => {
+        if (!payload || typeof window === 'undefined' || !window.NocturneNative || typeof window.NocturneNative.seekBitPerfectPlayback !== 'function') return;
+        const canThrottle = typeof Date !== 'undefined' && typeof Date.now === 'function' && typeof setTimeout === 'function';
+        const nowMs = canThrottle ? Date.now() : 0;
+        if (immediateSeek || !canThrottle || wfLastNativeSeekMs === 0 || (nowMs - wfLastNativeSeekMs) >= 75) {
+          clearWfNativeSeekTimer();
+          wfPendingSeekPayload = null;
+          window.NocturneNative.seekBitPerfectPlayback(payload.seekMs);
+          if (canThrottle) wfLastNativeSeekMs = nowMs;
+        } else {
+          wfPendingSeekPayload = payload;
+          if (!wfPendingNativeSeekTimer) {
+            const waitMs = Math.max(1, 75 - (nowMs - wfLastNativeSeekMs));
+            wfPendingNativeSeekTimer = setTimeout(() => {
+              wfPendingNativeSeekTimer = null;
+              const p = wfPendingSeekPayload;
+              wfPendingSeekPayload = null;
+              if (p && typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.seekBitPerfectPlayback === 'function') {
+                window.NocturneNative.seekBitPerfectPlayback(p.seekMs);
+                wfLastNativeSeekMs = Date.now();
+                state.lastBitPerfectPositionSec = p.absSec;
+                state.lastBitPerfectPositionAtMs = wfLastNativeSeekMs;
+                state._bpSeekHoldUntilMs = wfLastNativeSeekMs + 900;
+                state._bpSeekTargetSec = p.absSec;
+                if (typeof syncSeekUiAfterJump === 'function') syncSeekUiAfterJump(p.relTime, p.dur);
+                updatePositionState(true);
+              }
+            }, waitMs);
+          }
+        }
+      };
       wfCanvas.addEventListener('mousemove', function(e) {
         const rect = wfCanvas.getBoundingClientRect();
         if (!rect.width) return;
@@ -30675,7 +31815,12 @@
           const relTime = targetTime;
           if ((state.isNativeBitPerfectPlaying || state.isNativeBitPerfectPaused) && typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.seekBitPerfectPlayback === 'function') {
             if (isCue) targetTime += curTrack.cueStart;
-            window.NocturneNative.seekBitPerfectPlayback(Math.max(0, Math.round(targetTime * 1000)));
+            dispatchWfNativeSeek({
+              seekMs: Math.max(0, Math.round(targetTime * 1000)),
+              absSec: targetTime,
+              relTime,
+              dur
+            }, false);
             state.lastBitPerfectPositionSec = targetTime; state.lastBitPerfectPositionAtMs = Date.now(); state._bpSeekHoldUntilMs = Date.now() + 900; state._bpSeekTargetSec = targetTime;
             if (typeof syncSeekUiAfterJump === 'function') syncSeekUiAfterJump(relTime, dur);
           } else if (currentAudio) {
@@ -30689,12 +31834,20 @@
         renderWaveformSeekbar();
       });
       wfCanvas.addEventListener('mouseleave', function() {
+        if (wfPendingNativeSeekTimer && wfPendingSeekPayload) {
+          dispatchWfNativeSeek(wfPendingSeekPayload, true);
+        } else {
+          clearWfNativeSeekTimer();
+          wfPendingSeekPayload = null;
+        }
         state.waveformHoverFraction = null;
         if (wfTooltip) wfTooltip.classList.add('hidden');
         state.isSeeking = false;
         renderWaveformSeekbar();
       });
       wfCanvas.addEventListener('click', function(e) {
+        clearWfNativeSeekTimer();
+        wfPendingSeekPayload = null;
         state.isSeeking = false;
         const rect = this.getBoundingClientRect();
         if (!rect.width) return;
@@ -30708,7 +31861,12 @@
           const relTime = targetTime;
           if ((state.isNativeBitPerfectPlaying || state.isNativeBitPerfectPaused) && typeof window !== 'undefined' && window.NocturneNative && typeof window.NocturneNative.seekBitPerfectPlayback === 'function') {
             if (isCue) targetTime += curTrack.cueStart;
-            window.NocturneNative.seekBitPerfectPlayback(Math.max(0, Math.round(targetTime * 1000)));
+            dispatchWfNativeSeek({
+              seekMs: Math.max(0, Math.round(targetTime * 1000)),
+              absSec: targetTime,
+              relTime,
+              dur
+            }, true);
             state.lastBitPerfectPositionSec = targetTime; state.lastBitPerfectPositionAtMs = Date.now(); state._bpSeekHoldUntilMs = Date.now() + 900; state._bpSeekTargetSec = targetTime;
             if (typeof syncSeekUiAfterJump === 'function') syncSeekUiAfterJump(relTime, dur);
           } else if (currentAudio) {
@@ -31359,6 +32517,7 @@
     $('recent-clear').addEventListener('click', clearHistory);
     $('favorites-filter').addEventListener('click', () => { state.favoritesOnly = !state.favoritesOnly; $('favorites-filter').classList.toggle('text-violet-300', state.favoritesOnly); $('favorites-filter').setAttribute('aria-pressed', String(state.favoritesOnly)); renderTracks(); if (isMobileViewport()) setSidebarOpen(false); });
     function handleLibrarySearchQueryChange() {
+      if (state) state._lastSearchInputAt = Date.now();
       if (state.selectedArtistEntry) { state.selectedArtistEntry = null; state.currentCollectionEntry = null; state.trackScope = null; safeClass($('album-hero'), 'add', 'hidden'); }
       const qTrim = String(state.query || '').trim();
       if (qTrim) {
@@ -31667,6 +32826,71 @@
     });
     [$('volume'), $('volume-mobile')].forEach(input => input.addEventListener('input', () => setGain(input.value)));
     let lastDisplayedPlaybackSecond = -1;
+    async function retryPendingStandbySliceUpgrade() {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+      if (typeof document !== 'undefined' && document.hidden) return false;
+      if (!state || state.preloadTrackId == null || !Array.isArray(state.tracks)) return false;
+      if (state.currentId != null && String(state.preloadTrackId) === String(state.currentId)) return false;
+      const sbTrack = state.tracks.find(item => item && String(item.id) === String(state.preloadTrackId));
+      if (!sbTrack || !sbTrack.firstSlicePlayback || sbTrack.fullAudioUrl || sbTrack.fullAudioPromise || sbTrack._retryingStandbySliceUpgrade) return false;
+      const pending = sbTrack._pendingSliceUpgrade;
+      if (!pending || !pending.sliceUrl || !pending.url) return false;
+      const sliceAbs = new URL(pending.sliceUrl, location.href).href;
+      if (typeof standbyAudio === 'undefined' || !standbyAudio || standbyAudio.error || standbyAudio.src !== sliceAbs) {
+        sbTrack._pendingSliceUpgrade = null;
+        return false;
+      }
+      if (sbTrack._standbySliceRetryTimer && typeof clearTimeout === 'function') {
+        clearTimeout(sbTrack._standbySliceRetryTimer);
+        sbTrack._standbySliceRetryTimer = null;
+      }
+      sbTrack._pendingSliceUpgrade = null;
+      sbTrack._retryingStandbySliceUpgrade = true;
+      let retryUrl = pending.url;
+      let retryOptions = pending.options ? Object.assign({}, pending.options) : {};
+      retryOptions._upgradeRetryCount = (Number(pending.attempts) || 0) + 1;
+      try {
+        if (sbTrack.source === 'google' && typeof ensureGoogleToken === 'function') {
+          const tok = await ensureGoogleToken(false).catch(() => ensureGoogleToken(true));
+          if (tok) retryOptions = Object.assign({}, retryOptions, { headers: Object.assign({}, retryOptions.headers || {}, { Authorization: `Bearer ${tok}` }) });
+        } else if (sbTrack.source === 'onedrive' && sbTrack.remoteId) {
+          const isGraph = (typeof isGraphContentUrl === 'function') ? isGraphContentUrl(retryUrl) : (String(retryUrl).indexOf('https://graph.microsoft.com/') === 0);
+          if (!isGraph && typeof resolveMicrosoftDownloadUrl === 'function') {
+            sbTrack.downloadUrl = '';
+            sbTrack.downloadUrlAt = 0;
+            const freshDirect = await resolveMicrosoftDownloadUrl(sbTrack).catch(() => '');
+            if (freshDirect) {
+              retryUrl = freshDirect;
+              retryOptions = { _upgradeRetryCount: retryOptions._upgradeRetryCount };
+            } else if (typeof getMicrosoftToken === 'function') {
+              const msTok = await getMicrosoftToken(false, true);
+              retryUrl = sbTrack.remoteDriveId
+                ? `https://graph.microsoft.com/v1.0/drives/${encodeURIComponent(sbTrack.remoteDriveId)}/items/${encodeURIComponent(sbTrack.remoteId)}/content`
+                : `https://graph.microsoft.com/v1.0/me/drive/items/${encodeURIComponent(sbTrack.remoteId)}/content`;
+              retryOptions = { headers: { Authorization: `Bearer ${msTok}` }, _upgradeRetryCount: retryOptions._upgradeRetryCount };
+            }
+          } else if (typeof getMicrosoftToken === 'function') {
+            const msTok = await getMicrosoftToken(false, true);
+            retryOptions = Object.assign({}, retryOptions, { headers: Object.assign({}, retryOptions.headers || {}, { Authorization: `Bearer ${msTok}` }) });
+          }
+        }
+        if (String(sbTrack.id) !== String(state.preloadTrackId) || !standbyAudio || standbyAudio.error || standbyAudio.src !== sliceAbs) {
+          return false;
+        }
+        sbTrack.fullAudioError = null;
+        if (typeof upgradeSliceToFullAudio === 'function') {
+          upgradeSliceToFullAudio(sbTrack, pending.sliceUrl, retryUrl, retryOptions, pending.provider || 'Cloud').catch(() => {});
+        }
+        return true;
+      } catch (_) {
+        if (String(sbTrack.id) === String(state.preloadTrackId) && standbyAudio && !standbyAudio.error && standbyAudio.src === sliceAbs) {
+          sbTrack._pendingSliceUpgrade = pending;
+        }
+        return false;
+      } finally {
+        sbTrack._retryingStandbySliceUpgrade = false;
+      }
+    }
     // v3.9.46: khi deck chờ (standbyAudio) gặp lỗi giải mã hoặc hết hạn URL/lát cache đầu trước khi chuyển bài,
     // dọn sạch deck chờ, thu hồi URL hỏng / xóa lát đầu lỗi và tự nạp lại tối đa 1 lần trong cửa sổ 60 giây.
     function recoverFailedStandbyPreload(failedTrackId, failedElement) {
@@ -32131,7 +33355,12 @@
         if ($('room-play').classList) $('room-play').classList.remove('loading-pulse');
         if ($('mini-play')) { $('mini-play').textContent = 'Ⅱ'; if ($('mini-play').classList) $('mini-play').classList.remove('loading-pulse'); }
         if ($('fullscreen-play-btn')) { $('fullscreen-play-btn').textContent = '⏸'; if ($('fullscreen-play-btn').classList) $('fullscreen-play-btn').classList.remove('loading-pulse'); }
-        if ('mediaSession' in navigator) { try { navigator.mediaSession.playbackState = 'playing'; } catch (error) {} }
+        const isAndroidNativeDeckPlay = Boolean(
+          typeof window !== 'undefined' &&
+          (window.isNativeAndroid || (window.NocturneNative && typeof window.NocturneNative.isNativeAndroid === 'function' && window.NocturneNative.isNativeAndroid())) &&
+          window.NocturneNative
+        );
+        if (!isAndroidNativeDeckPlay && 'mediaSession' in navigator) { try { navigator.mediaSession.playbackState = 'playing'; } catch (error) {} }
         const curTrack = state.tracks.find(item => item.id === state.currentId);
         if (curTrack) {
           const notifMeta = (typeof library !== 'undefined' && library.trackMetadata) ? library.trackMetadata(curTrack) : curTrack;
@@ -32144,6 +33373,7 @@
         if (element._unlockingGesture) return;
         if (!element.paused) return;
         if (state.isNativeBitPerfectPlaying) return;
+        if (state._bpAwaitingStart) return;
         if (element._upgradingFullAudio) return;
         const corsActivelyPlaying = Boolean(state.corsBypassAudio && state.corsBypassAudio !== element && !state.corsBypassAudio.paused && state.corsBypassAudio.src);
         if (corsActivelyPlaying) return;
@@ -32168,7 +33398,12 @@
         if ($('room-play').classList) $('room-play').classList.remove('loading-pulse');
         if ($('mini-play')) { $('mini-play').textContent = '▶'; if ($('mini-play').classList) $('mini-play').classList.remove('loading-pulse'); }
         if ($('fullscreen-play-btn')) { $('fullscreen-play-btn').textContent = '▶'; if ($('fullscreen-play-btn').classList) $('fullscreen-play-btn').classList.remove('loading-pulse'); }
-        if ('mediaSession' in navigator) { try { navigator.mediaSession.playbackState = 'paused'; } catch (error) {} }
+        const isAndroidNativeDeckPause = Boolean(
+          typeof window !== 'undefined' &&
+          (window.isNativeAndroid || (window.NocturneNative && typeof window.NocturneNative.isNativeAndroid === 'function' && window.NocturneNative.isNativeAndroid())) &&
+          window.NocturneNative
+        );
+        if (!isAndroidNativeDeckPause && 'mediaSession' in navigator) { try { navigator.mediaSession.playbackState = 'paused'; } catch (error) {} }
         const curTrack = state.tracks.find(item => item.id === state.currentId);
         const notifMeta = (typeof library !== 'undefined' && library.trackMetadata && curTrack) ? library.trackMetadata(curTrack) : (curTrack || {});
         /* window.NocturneNative?.updateMediaNotification */ if (typeof window !== 'undefined' && window.NocturneNative && window.NocturneNative.updateMediaNotification) window.NocturneNative.updateMediaNotification(notifMeta.title || (curTrack ? curTrack.title : "") || (curTrack ? curTrack.name : "") || '', notifMeta.artist || (curTrack ? curTrack.artist : "") || '', notifMeta.album || (curTrack ? curTrack.album : "") || '', false);
@@ -32307,7 +33542,25 @@
       });
     }
     attachDeckEvents(audio); attachDeckEvents(standbyAudio);
-    if ('mediaSession' in navigator) {
+    const isAndroidNativeMsHost = Boolean(
+      typeof window !== 'undefined' &&
+      (window.isNativeAndroid || (window.NocturneNative && typeof window.NocturneNative.isNativeAndroid === 'function' && window.NocturneNative.isNativeAndroid())) &&
+      window.NocturneNative
+    );
+    if ('mediaSession' in navigator && isAndroidNativeMsHost) {
+      try {
+        if (navigator.mediaSession) {
+          if (navigator.mediaSession.metadata) navigator.mediaSession.metadata = null;
+          if (navigator.mediaSession.playbackState !== 'none') navigator.mediaSession.playbackState = 'none';
+          if (typeof navigator.mediaSession.setActionHandler === 'function') {
+            ['play', 'pause', 'previoustrack', 'nexttrack', 'seekbackward', 'seekforward', 'seekto', 'stop'].forEach(act => {
+              try { navigator.mediaSession.setActionHandler(act, null); } catch (_) {}
+            });
+          }
+        }
+      } catch (_) {}
+    }
+    if ('mediaSession' in navigator && !isAndroidNativeMsHost) {
       try {
         const action = (name, handler) => {
           try {
@@ -33281,6 +34534,8 @@
     const fsPlayBtn = $('fullscreen-play-btn');
     if (fsPlayBtn) {
       fsPlayBtn.addEventListener('click', () => {
+        const fsEvt = (typeof window !== 'undefined' && window.event) ? window.event : null;
+        if (typeof shouldSuppressTrustedPlayPauseGhostClick === 'function' && shouldSuppressTrustedPlayPauseGhostClick(fsPlayBtn, fsEvt)) return;
         const playBtn = $('play-button');
         if (playBtn) {
           playBtn.click();
@@ -33913,8 +35168,7 @@
           const isAndroidNativeBp = Boolean(
             typeof window !== 'undefined' &&
             (window.isNativeAndroid || (window.NocturneNative && typeof window.NocturneNative.isNativeAndroid === 'function' && window.NocturneNative.isNativeAndroid())) &&
-            window.NocturneNative &&
-            (nativeWasPlaying || state.isNativeBitPerfectPlaying || state.isNativeBitPerfectPaused)
+            window.NocturneNative
           );
           if (!isAndroidNativeBp && typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
             try { navigator.mediaSession.playbackState = 'paused'; } catch (_) {}
@@ -34744,6 +35998,9 @@
             }
           }
           if (typeof runCloudWakeTokenRefresh === 'function') runCloudWakeTokenRefresh();
+          if (typeof resumeOfflineQueuePrefetch === 'function') resumeOfflineQueuePrefetch();
+        } else if (typeof pauseOfflineQueuePrefetch === 'function') {
+          pauseOfflineQueuePrefetch('hidden');
         }
       } catch (_) {}
     });
@@ -34801,7 +36058,19 @@
               (activeBpPreloadId != null && String(activeBpPreloadId) === String(preloaded.id))
             ))
           );
-          if (isPreloadedMatch || isBusyMatch) {
+          const hasHealthyStandbySlice = Boolean(
+            isPreloadedMatch &&
+            preloaded &&
+            preloaded.firstSlicePlayback &&
+            preloaded._pendingSliceUpgrade &&
+            typeof standbyAudio !== 'undefined' &&
+            standbyAudio &&
+            !standbyAudio.error &&
+            String(standbyAudio.src || '').indexOf('blob:') === 0
+          );
+          if (hasHealthyStandbySlice && typeof retryPendingStandbySliceUpgrade === 'function') {
+            retryPendingStandbySliceUpgrade().catch(() => {});
+          } else if (isPreloadedMatch || isBusyMatch) {
             if (isBusyMatch && state) {
               state.preloadGeneration = (state.preloadGeneration || 0) + 1;
               state.preloadBusyId = null;
@@ -34816,6 +36085,10 @@
           if (cur && cur.source === source && cur._pendingSliceUpgrade && typeof retryPendingCurrentSliceUpgrade === 'function') {
             retryPendingCurrentSliceUpgrade().catch(() => {});
           }
+          if (!hasHealthyStandbySlice && preloaded && preloaded.source === source && preloaded._pendingSliceUpgrade && typeof retryPendingStandbySliceUpgrade === 'function') {
+            retryPendingStandbySliceUpgrade().catch(() => {});
+          }
+          if (typeof resumeOfflineQueuePrefetch === 'function') resumeOfflineQueuePrefetch();
           if (state && state.currentId && typeof resyncNextPreload === 'function') {
             state._preloadFailedTrackId = null;
             state._preloadFailedAt = 0;
@@ -34896,6 +36169,12 @@
         const curTrack = Array.isArray(state.tracks) ? state.tracks.find(t => t && t.id === state.currentId) : null;
         if (curTrack && curTrack._pendingSliceUpgrade && typeof retryPendingCurrentSliceUpgrade === 'function') {
           retryPendingCurrentSliceUpgrade().catch(() => {});
+        }
+        const sbTrack = (state && state.preloadTrackId != null && Array.isArray(state.tracks))
+          ? state.tracks.find(t => t && String(t.id) === String(state.preloadTrackId))
+          : null;
+        if (sbTrack && sbTrack._pendingSliceUpgrade && typeof retryPendingStandbySliceUpgrade === 'function') {
+          retryPendingStandbySliceUpgrade().catch(() => {});
         }
         if ((clearedMsUrls > 0 || triggeredRefresh) && state.currentId && typeof resyncNextPreload === 'function') {
           state._preloadFailedTrackId = null;
@@ -35187,12 +36466,15 @@
       state._preloadFailedTrackId = null; state._preloadFailedAt = 0;
       if (typeof runCloudWakeTokenRefresh === 'function') runCloudWakeTokenRefresh();
       if (typeof retryPendingCurrentSliceUpgrade === 'function') retryPendingCurrentSliceUpgrade().catch(() => {});
+      if (typeof retryPendingStandbySliceUpgrade === 'function') retryPendingStandbySliceUpgrade().catch(() => {});
+      if (typeof resumeOfflineQueuePrefetch === 'function') resumeOfflineQueuePrefetch();
       if (typeof resyncNextPreload === 'function') resyncNextPreload(false); else if (state.currentId) preloadNext(true);
       if (typeof repopulateCloudMetadataQueue === 'function') repopulateCloudMetadataQueue();
       else if (typeof runCloudMetadataQueue === 'function') runCloudMetadataQueue();
     });
     window.addEventListener('offline', () => {
       if (state.lyricsPreloadLifecycle) state.lyricsPreloadLifecycle.onOffline('offline');
+      if (typeof pauseOfflineQueuePrefetch === 'function') pauseOfflineQueuePrefetch('offline');
       updateNetworkStatus(false);
       if (state.currentId && state.preloadTrackId && typeof resyncNextPreload === 'function') {
         const preloaded = Array.isArray(state.tracks) ? state.tracks.find(t => t && t.id === state.preloadTrackId) : null;

@@ -52,6 +52,15 @@ public class NocturnePlaybackService extends Service {
             stopSelf();
         }
     };
+    private final Runnable mOrphanMediaButtonStopRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (MainActivity.getActiveInstance() == null && !mLastIsPlaying) {
+                stopForegroundCompat();
+                stopSelf();
+            }
+        }
+    };
 
     @Override
     public void onCreate() {
@@ -68,6 +77,7 @@ public class NocturnePlaybackService extends Service {
     @Override
     public int onStartCommand(@Nullable Intent intent, int flags, int startId) {
         mIdleHandler.removeCallbacks(mIdleStopRunnable);
+        mIdleHandler.removeCallbacks(mOrphanMediaButtonStopRunnable);
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
             stopForegroundCompat();
             stopSelf();
@@ -100,7 +110,10 @@ public class NocturnePlaybackService extends Service {
                     launchIntent.putExtra(Intent.EXTRA_KEY_EVENT, ke);
                     launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
                     try { startActivity(launchIntent); } catch (Exception ignored) {}
+                    mIdleHandler.postDelayed(mOrphanMediaButtonStopRunnable, 10000L);
                 }
+            } else if (MainActivity.getActiveInstance() == null && !mLastIsPlaying) {
+                mIdleHandler.postDelayed(mOrphanMediaButtonStopRunnable, 10000L);
             }
             if (!mLastIsPlaying) {
                 mIdleHandler.postDelayed(mIdleStopRunnable, PAUSE_IDLE_TIMEOUT_MS);
@@ -314,6 +327,7 @@ public class NocturnePlaybackService extends Service {
         svc.mIdleHandler.post(() -> {
             if (sInstance == svc) {
                 svc.mIdleHandler.removeCallbacks(svc.mIdleStopRunnable);
+                svc.mIdleHandler.removeCallbacks(svc.mOrphanMediaButtonStopRunnable);
                 svc.stopForegroundCompat();
                 svc.stopSelf();
             }
@@ -327,6 +341,7 @@ public class NocturnePlaybackService extends Service {
             sInstance = null;
         }
         mIdleHandler.removeCallbacks(mIdleStopRunnable);
+        mIdleHandler.removeCallbacks(mOrphanMediaButtonStopRunnable);
         stopForegroundCompat();
         super.onDestroy();
     }

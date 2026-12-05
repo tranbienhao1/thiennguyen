@@ -301,6 +301,7 @@ public class MainActivity extends AppCompatActivity {
 
         // 2. Initialize system services (PowerManager for WakeLock, AudioManager for Audio Focus, MediaSession & Notifications)
         initPowerAndAudioManagers();
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
         initMediaSession();
         registerMediaNotificationReceiver();
         registerStorageMountReceiver();
@@ -1551,7 +1552,6 @@ public class MainActivity extends AppCompatActivity {
         long safeMs = Math.max(250L, Math.min(5000L, durationMs));
         mHoldExpiredWhileTransitioning = false;
         acquireWakeLock(needWifi);
-        requestAudioFocus();
         synchronized (mTransitionHoldLock) {
             mTransitionHoldUntilElapsedMs = SystemClock.elapsedRealtime() + safeMs;
             mTransitionHoldNotifSeq = mMediaNotificationSeq.get();
@@ -1583,7 +1583,6 @@ public class MainActivity extends AppCompatActivity {
         }
         if (!armed) return;
         acquireWakeLock(needWifi);
-        requestAudioFocus();
         synchronized (mTransitionHoldLock) {
             if (mTransitionHoldUntilElapsedMs <= 0L
                     || player.mIsStopped
@@ -2222,10 +2221,17 @@ public class MainActivity extends AppCompatActivity {
             String action = intent.getAction();
             if (ACTION_PLAY_PAUSE.equals(action)) {
                 long nowNotif = SystemClock.elapsedRealtime();
-                if (mLastNotifPlayPauseAtMs == 0L || (nowNotif - mLastNotifPlayPauseAtMs) >= 350L) {
+                boolean notifReady = (mLastNotifPlayPauseAtMs == 0L || (nowNotif - mLastNotifPlayPauseAtMs) >= 350L);
+                boolean transportReady = (mLastPlayPauseTransportAtMs == 0L || (nowNotif - mLastPlayPauseTransportAtMs) >= 450L);
+                if (notifReady && transportReady) {
                     mLastNotifPlayPauseAtMs = nowNotif;
                     mLastPlayPauseTransportAtMs = nowNotif;
-                    dispatchPlayPauseToWeb();
+                    mInMediaKeyTransportDispatch.set(Boolean.TRUE);
+                    try {
+                        dispatchPlayPauseToWeb();
+                    } finally {
+                        mInMediaKeyTransportDispatch.remove();
+                    }
                 }
             } else if (ACTION_NEXT.equals(action)) {
                 dispatchNextToWeb();
@@ -4421,6 +4427,8 @@ public class MainActivity extends AppCompatActivity {
     private volatile long mLastHardwareKeyDownTimeMs = -1L;
     private volatile int mLastHardwareKeyDownCode = -1;
     private volatile long mLastNotifPlayPauseAtMs = 0L;
+    private volatile long mLastSyntheticKeyElapsedMs = 0L;
+    private volatile int mLastSyntheticKeyCode = -1;
     private final Object mMediaKeyDedupLock = new Object();
     private final ThreadLocal<Boolean> mInMediaKeyTransportDispatch = new ThreadLocal<>();
 
@@ -4429,8 +4437,19 @@ public class MainActivity extends AppCompatActivity {
         if (ke.getAction() != KeyEvent.ACTION_DOWN || ke.getRepeatCount() != 0) return false;
         long downTime = ke.getDownTime();
         int keyCode = ke.getKeyCode();
-        if (downTime <= 0L) return false;
         synchronized (mMediaKeyDedupLock) {
+            if (downTime <= 0L) {
+                long nowElapsed = SystemClock.elapsedRealtime();
+                boolean samePlayPauseGroup = isPlayPauseMediaKey(keyCode) && isPlayPauseMediaKey(mLastSyntheticKeyCode);
+                if (mLastSyntheticKeyElapsedMs > 0L && (
+                        (samePlayPauseGroup && (nowElapsed - mLastSyntheticKeyElapsedMs) < 450L) ||
+                        (keyCode == mLastSyntheticKeyCode && (nowElapsed - mLastSyntheticKeyElapsedMs) < 180L))) {
+                    return true;
+                }
+                mLastSyntheticKeyElapsedMs = nowElapsed;
+                mLastSyntheticKeyCode = keyCode;
+                return false;
+            }
             if (downTime == mLastHardwareKeyDownTimeMs && keyCode == mLastHardwareKeyDownCode) {
                 return true;
             }
@@ -4535,8 +4554,16 @@ public class MainActivity extends AppCompatActivity {
 
     public void dispatchPlayPauseToWeb() {
         mPausedByTransientFocusLoss = false;
+        if (!Boolean.TRUE.equals(mInMediaKeyTransportDispatch.get())) {
+            long nowTransportElapsed = SystemClock.elapsedRealtime();
+            if (mLastPlayPauseTransportAtMs > 0L && (nowTransportElapsed - mLastPlayPauseTransportAtMs) < 450L) {
+                Log.d(TAG, "Debounced duplicate Play/Pause transport event");
+                return;
+            }
+            mLastPlayPauseTransportAtMs = nowTransportElapsed;
+        }
         runOnUiThread(() -> {
-            if (mBitPerfectPlayer != null && (mBitPerfectPlayer.isPlaying() || mBitPerfectPlayer.isPaused())) {
+            if (mBitPerfectPlayer != null && mBitPerfectPlayer.isActive() && (mBitPerfectPlayer.isPlaying() || mBitPerfectPlayer.isPaused())) {
                 boolean nowPlaying;
                 if (mBitPerfectPlayer.isPlaying()) {
                     mBitPerfectPlayer.pause();
@@ -4580,7 +4607,7 @@ public class MainActivity extends AppCompatActivity {
             mLastPlayPauseTransportAtMs = nowTransportElapsed;
         }
         runOnUiThread(() -> {
-            if (mBitPerfectPlayer != null && (mBitPerfectPlayer.isPlaying() || mBitPerfectPlayer.isPaused())) {
+            if (mBitPerfectPlayer != null && mBitPerfectPlayer.isActive() && (mBitPerfectPlayer.isPlaying() || mBitPerfectPlayer.isPaused())) {
                 if (mBitPerfectPlayer.isPaused()) {
                     mBitPerfectPlayer.resume();
                     updateMediaSessionPosition(
@@ -4618,7 +4645,7 @@ public class MainActivity extends AppCompatActivity {
             mLastPlayPauseTransportAtMs = nowTransportElapsed;
         }
         runOnUiThread(() -> {
-            if (mBitPerfectPlayer != null && (mBitPerfectPlayer.isPlaying() || mBitPerfectPlayer.isPaused())) {
+            if (mBitPerfectPlayer != null && mBitPerfectPlayer.isActive() && (mBitPerfectPlayer.isPlaying() || mBitPerfectPlayer.isPaused())) {
                 if (mBitPerfectPlayer.isPlaying()) {
                     mBitPerfectPlayer.pause();
                     updateMediaSessionPosition(
@@ -4719,10 +4746,17 @@ public class MainActivity extends AppCompatActivity {
             Log.d(TAG, "Media notification action received: " + action);
             if (ACTION_PLAY_PAUSE.equals(action)) {
                 long nowNotif = SystemClock.elapsedRealtime();
-                if (mLastNotifPlayPauseAtMs == 0L || (nowNotif - mLastNotifPlayPauseAtMs) >= 350L) {
+                boolean notifReady = (mLastNotifPlayPauseAtMs == 0L || (nowNotif - mLastNotifPlayPauseAtMs) >= 350L);
+                boolean transportReady = (mLastPlayPauseTransportAtMs == 0L || (nowNotif - mLastPlayPauseTransportAtMs) >= 450L);
+                if (notifReady && transportReady) {
                     mLastNotifPlayPauseAtMs = nowNotif;
                     mLastPlayPauseTransportAtMs = nowNotif;
-                    dispatchPlayPauseToWeb();
+                    mInMediaKeyTransportDispatch.set(Boolean.TRUE);
+                    try {
+                        dispatchPlayPauseToWeb();
+                    } finally {
+                        mInMediaKeyTransportDispatch.remove();
+                    }
                 }
             } else if (ACTION_NEXT.equals(action)) {
                 dispatchNextToWeb();
@@ -5724,7 +5758,15 @@ public class MainActivity extends AppCompatActivity {
         private final AtomicLong mDurationMs = new AtomicLong(0);
         private static final int FLAG_ROUTE_DISCONNECT = 1;
         private static final int FLAG_ROUTE_CONNECT = 2;
+        private static final int FLAG_ROUTE_REBUILD = 4;
         private final AtomicInteger mRouteRefreshFlags = new AtomicInteger(0);
+
+        private void requestRouteRebuildFlags() {
+            int cur;
+            do {
+                cur = mRouteRefreshFlags.get();
+            } while (!mRouteRefreshFlags.compareAndSet(cur, cur | FLAG_ROUTE_CONNECT | FLAG_ROUTE_REBUILD));
+        }
 
         private final Object mStreamAuthLock = new Object();
         private String mPendingStreamUrl = "";
@@ -6181,24 +6223,22 @@ public class MainActivity extends AppCompatActivity {
         }
 
         public void resume() {
+            if (!isActive()) { releaseWakeLock(); abandonAudioFocus(); return; }
+            final long nowResumeMs = SystemClock.elapsedRealtime();
+            mLastBitPerfectStartOrResumeElapsedMs = nowResumeMs; mLastPlayPauseTransportAtMs = nowResumeMs;
+            acquireWakeLock(mIsRemoteStream || mNextTrackIsRemote);
+            requestAudioFocus();
             synchronized (mTransitionHoldLock) {
                 if (mSuppressedHoldEpoch == mPlaybackEpoch.get()) {
                     mSuppressedHoldEpoch = 0;
                 }
             }
-            acquireWakeLock(mIsRemoteStream || mNextTrackIsRemote);
-            requestAudioFocus();
-            if (!isActive()) {
-                releaseWakeLock();
-                abandonAudioFocus();
-                return;
-            }
-            mLastBitPerfectStartOrResumeElapsedMs = android.os.SystemClock.elapsedRealtime();
             synchronized (mPauseLock) {
                 mIsPaused = false;
                 mPauseLock.notifyAll();
                 AudioTrack track = mAudioTrack;
-                if (track != null) {
+                boolean needsTrackRebuild = (track == null || track.getState() != AudioTrack.STATE_INITIALIZED);
+                if (!needsTrackRebuild) {
                     try {
                         if (track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -6208,7 +6248,13 @@ public class MainActivity extends AppCompatActivity {
                         } else if (!mPreferredMixerAttributesSet && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                             try { track.setVolume(mIsDucked ? 0.25f : AudioTrack.getMaxVolume()); } catch (Throwable ignored) {}
                         }
+                    } catch (IllegalStateException ise) {
+                        needsTrackRebuild = true;
                     } catch (Exception ignored) {}
+                }
+                if (needsTrackRebuild) {
+                    requestRouteRebuildFlags();
+                    mPauseLock.notifyAll();
                 }
             }
             final int resumeEpoch = mPlaybackEpoch.get();
@@ -7012,6 +7058,24 @@ public class MainActivity extends AppCompatActivity {
                 int[] outTrackEncoding,
                 int[] outTrackSampleRate,
                 int epoch) {
+            return rebuildAudioTrackWith16BitFallback(
+                    audioAttributes, audioFormat, bufferSize, sampleRate, channelMask,
+                    pcmEncoding, targetDevice, outTrackEncoding, outTrackSampleRate, epoch, false);
+        }
+
+        @Nullable
+        private AudioTrack rebuildAudioTrackWith16BitFallback(
+                AudioAttributes audioAttributes,
+                AudioFormat audioFormat,
+                int bufferSize,
+                int sampleRate,
+                int channelMask,
+                int pcmEncoding,
+                @Nullable AudioDeviceInfo targetDevice,
+                int[] outTrackEncoding,
+                int[] outTrackSampleRate,
+                int epoch,
+                boolean allowUsbSettleRetry) {
             if (outTrackSampleRate != null && outTrackSampleRate.length > 0) {
                 outTrackSampleRate[0] = sampleRate;
             }
@@ -7045,6 +7109,58 @@ public class MainActivity extends AppCompatActivity {
                 return built;
             }
             clearPreferredMixerIfMatches(epoch);
+            if (mIsStopped || mPlaybackEpoch.get() != epoch) {
+                return null;
+            }
+            final boolean isUsbTarget = targetDevice != null &&
+                    (targetDevice.getType() == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                     targetDevice.getType() == AudioDeviceInfo.TYPE_USB_HEADSET);
+            if (allowUsbSettleRetry && isUsbTarget) {
+                try { Thread.sleep(45); } catch (InterruptedException ignored) {}
+                if (mIsStopped || mPlaybackEpoch.get() != epoch) {
+                    return null;
+                }
+                AudioDeviceInfo refreshedUsb = findPreferredBitPerfectDevice();
+                if (refreshedUsb != null &&
+                        (refreshedUsb.getType() == AudioDeviceInfo.TYPE_USB_DEVICE ||
+                         refreshedUsb.getType() == AudioDeviceInfo.TYPE_USB_HEADSET)) {
+                    targetDevice = refreshedUsb;
+                }
+                if (Build.VERSION.SDK_INT >= 34) {
+                    AudioFormat retryMixerFmt = Api34AudioHelper.selectSupportedBitPerfectFormat(
+                            mAudioManager, targetDevice, sampleRate, channelMask, pcmEncoding);
+                    if (retryMixerFmt != null && retryMixerFmt.getEncoding() != AudioFormat.ENCODING_INVALID) {
+                        initialFormat = retryMixerFmt;
+                        initialEncoding = retryMixerFmt.getEncoding();
+                        int retryFrameBytes = pcmBytesPerFrame(chCount, initialEncoding);
+                        if (initialEncoding != pcmEncoding) {
+                            int minRetryBuf = AudioTrack.getMinBufferSize(sampleRate, channelMask, initialEncoding);
+                            if (minRetryBuf <= 0) minRetryBuf = sampleRate * retryFrameBytes;
+                            initialBufferSize = alignBufferToFrameSize(Math.max(bufferSize, Math.max(minRetryBuf * 4, 65536)), retryFrameBytes);
+                        } else {
+                            initialBufferSize = alignBufferToFrameSize(bufferSize, retryFrameBytes);
+                        }
+                    }
+                    applyPreferredMixerLocked(epoch, audioAttributes, targetDevice, initialFormat);
+                }
+                built = createAndConfigureBitPerfectAudioTrack(
+                        audioAttributes, initialFormat, initialBufferSize, sampleRate, initialEncoding, targetDevice, epoch);
+                if (built != null) {
+                    if (mIsStopped || mPlaybackEpoch.get() != epoch) {
+                        clearPreferredMixerIfMatches(epoch);
+                        try { built.release(); } catch (Exception ignored) {}
+                        if (mAudioTrack == built) { mAudioTrack = null; }
+                        return null;
+                    }
+                    if (outTrackEncoding != null && outTrackEncoding.length > 0) outTrackEncoding[0] = initialEncoding;
+                    if (outTrackSampleRate != null && outTrackSampleRate.length > 0) outTrackSampleRate[0] = sampleRate;
+                    return built;
+                }
+                clearPreferredMixerIfMatches(epoch);
+                if (mIsStopped || mPlaybackEpoch.get() != epoch) {
+                    return null;
+                }
+            }
             if (pcmEncoding != AudioFormat.ENCODING_PCM_16BIT || initialEncoding != AudioFormat.ENCODING_PCM_16BIT) {
                 java.util.LinkedHashSet<Integer> hiResEncs = new java.util.LinkedHashSet<>();
                 if (Build.VERSION.SDK_INT >= 34 && targetDevice != null &&
@@ -7113,6 +7229,9 @@ public class MainActivity extends AppCompatActivity {
                     }
                     clearPreferredMixerIfMatches(epoch);
                 } catch (Throwable ignored) {}
+            }
+            if (mIsStopped || mPlaybackEpoch.get() != epoch) {
+                return null;
             }
             java.util.LinkedHashSet<Integer> candidateRates = new java.util.LinkedHashSet<>();
             int[] devRates = (targetDevice != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) ? targetDevice.getSampleRates() : null;
@@ -7750,16 +7869,22 @@ public class MainActivity extends AppCompatActivity {
                     }
                     if (mIsStopped || mPlaybackEpoch.get() != epoch) break;
                     int routeFlags = mRouteRefreshFlags.getAndSet(0);
-                    if (routeFlags != 0 && !mIsStopped && mPlaybackEpoch.get() == epoch) {
+                    boolean uninitializedTrack = (track == null || track.getState() != AudioTrack.STATE_INITIALIZED);
+                    if ((routeFlags != 0 || uninitializedTrack) && !mIsStopped && mPlaybackEpoch.get() == epoch) {
                         boolean wasDisconnect = (routeFlags & FLAG_ROUTE_DISCONNECT) != 0;
                         boolean wasConnect = (routeFlags & FLAG_ROUTE_CONNECT) != 0;
+                        boolean forceRebuild = (routeFlags & FLAG_ROUTE_REBUILD) != 0 || uninitializedTrack;
                         AudioDeviceInfo newPreferred = findPreferredBitPerfectDevice();
                         int oldDevId = preferredDevice != null ? preferredDevice.getId() : -1;
                         int newDevId = newPreferred != null ? newPreferred.getId() : -1;
                         boolean isUsbTarget = newPreferred != null &&
                                 (newPreferred.getType() == AudioDeviceInfo.TYPE_USB_DEVICE ||
                                  newPreferred.getType() == AudioDeviceInfo.TYPE_USB_HEADSET);
+                        boolean shouldRebuild = forceRebuild;
                         if (wasDisconnect || oldDevId != newDevId || (wasConnect && isUsbTarget)) {
+                            shouldRebuild = true;
+                        }
+                        if (shouldRebuild) {
                             Log.i(TAG, "BitPerfect: Audio output route changed (wasDisconnect=" + wasDisconnect + ", wasConnect=" + wasConnect + ", oldId=" + oldDevId + ", newId=" + newDevId + "), rebuilding AudioTrack");
                             if (track != null) {
                                 rampDownAudioTrackBeforeStop(track, true);
@@ -7779,7 +7904,7 @@ public class MainActivity extends AppCompatActivity {
                             int prevTrackRate = trackSampleRate;
                             int[] rebuiltEnc = new int[]{ trackPcmEncoding };
                             int[] rebuiltRate = new int[]{ trackSampleRate };
-                            track = rebuildAudioTrackWith16BitFallback(audioAttributes, audioFormat, bufferSize, sampleRate, channelMask, pcmEncoding, preferredDevice, rebuiltEnc, rebuiltRate, epoch);
+                            track = rebuildAudioTrackWith16BitFallback(audioAttributes, audioFormat, bufferSize, sampleRate, channelMask, pcmEncoding, preferredDevice, rebuiltEnc, rebuiltRate, epoch, true);
                             currentTrackWrittenFrames = 0L;
                             trackPcmEncoding = rebuiltEnc[0];
                             trackSampleRate = rebuiltRate[0];
@@ -7802,6 +7927,18 @@ public class MainActivity extends AppCompatActivity {
                             continue;
                         }
                     }
+                    if (mIsStopped || mPlaybackEpoch.get() != epoch) {
+                        break;
+                    }
+                    if (!mIsPaused && (track == null || track.getState() != AudioTrack.STATE_INITIALIZED)) {
+                        if (deadObjectRecoveries < 2) {
+                            deadObjectRecoveries++;
+                            requestRouteRebuildFlags();
+                            continue;
+                        }
+                        pendingErrorReason = "[ROUTE] Bit-Perfect AudioTrack play failed: track uninitialized";
+                        break;
+                    }
                     if (!mIsPaused && track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
                         try {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
@@ -7809,6 +7946,11 @@ public class MainActivity extends AppCompatActivity {
                             }
                             track.play();
                         } catch (IllegalStateException ise) {
+                            if (deadObjectRecoveries < 2) {
+                                deadObjectRecoveries++;
+                                requestRouteRebuildFlags();
+                                continue;
+                            }
                             pendingErrorReason = "[ROUTE] Bit-Perfect AudioTrack play failed: " + ise.getMessage();
                             break;
                         }
@@ -7853,7 +7995,7 @@ public class MainActivity extends AppCompatActivity {
                             }
                             try { track.flush(); } catch (IllegalStateException ignored) {}
                             currentTrackWrittenFrames = 0L;
-                            if (!mIsPaused && !mIsStopped) {
+                            if (!mIsPaused && !mIsStopped && mSeekTargetUs.get() < 0L && mSeekGeneration.get() == loopSeekGen) {
                                 try {
                                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                                         try { track.setVolume(mIsDucked ? 0.25f : AudioTrack.getMaxVolume()); } catch (Throwable ignored) {}
@@ -8155,40 +8297,58 @@ public class MainActivity extends AppCompatActivity {
                                         downmixOutBuf = null;
                                         break;
                                     }
-                                    if (!mIsPaused && mRouteRefreshFlags.get() == 0 && track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
-                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                                            try { track.setVolume(mIsDucked ? 0.25f : AudioTrack.getMaxVolume()); } catch (Throwable ignored) {}
+                                    if (!mIsPaused && mRouteRefreshFlags.get() == 0 && (track == null || track.getState() != AudioTrack.STATE_INITIALIZED || track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING)) {
+                                        if (track == null || track.getState() != AudioTrack.STATE_INITIALIZED) {
+                                            requestRouteRebuildFlags();
+                                        } else {
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                                                try { track.setVolume(mIsDucked ? 0.25f : AudioTrack.getMaxVolume()); } catch (Throwable ignored) {}
+                                            }
+                                            try {
+                                                track.play();
+                                            } catch (IllegalStateException ise) {
+                                                requestRouteRebuildFlags();
+                                            } catch (Exception ignored) {}
                                         }
-                                        try { track.play(); } catch (Exception ignored) {}
                                     }
                                 }
                                 int midRouteFlags = mRouteRefreshFlags.getAndSet(0);
-                                if (midRouteFlags != 0 && !mIsStopped && mPlaybackEpoch.get() == epoch) {
+                                boolean midUninitialized = (track == null || track.getState() != AudioTrack.STATE_INITIALIZED);
+                                if ((midRouteFlags != 0 || midUninitialized) && !mIsStopped && mPlaybackEpoch.get() == epoch) {
                                     boolean wasDisconnect = (midRouteFlags & FLAG_ROUTE_DISCONNECT) != 0;
                                     boolean wasConnect = (midRouteFlags & FLAG_ROUTE_CONNECT) != 0;
+                                    boolean forceMidRebuild = (midRouteFlags & FLAG_ROUTE_REBUILD) != 0 || midUninitialized;
                                     AudioDeviceInfo newPreferred = findPreferredBitPerfectDevice();
                                     int oldDevId = preferredDevice != null ? preferredDevice.getId() : -1;
                                     int newDevId = newPreferred != null ? newPreferred.getId() : -1;
                                     boolean isUsbTarget = newPreferred != null &&
                                             (newPreferred.getType() == AudioDeviceInfo.TYPE_USB_DEVICE ||
                                              newPreferred.getType() == AudioDeviceInfo.TYPE_USB_HEADSET);
+                                    boolean shouldMidRebuild = forceMidRebuild;
                                     if (wasDisconnect || oldDevId != newDevId || (wasConnect && isUsbTarget)) {
-                                        Log.i(TAG, "BitPerfect: Audio output route changed mid-buffer (wasDisconnect=" + wasDisconnect + ", wasConnect=" + wasConnect + ", oldId=" + oldDevId + ", newId=" + newDevId + "), rebuilding AudioTrack");
-                                        rampDownAudioTrackBeforeStop(track, true);
-                                        clearPreferredMixerIfMatches(epoch);
-                                        try { track.pause(); } catch (Exception ignored) {}
-                                        try { track.flush(); } catch (Exception ignored) {}
-                                        try { track.stop(); } catch (Exception ignored) {}
-                                        try { track.release(); } catch (Exception ignored) {}
-                                        if (mAudioTrack == track) {
-                                            mAudioTrack = null;
+                                        shouldMidRebuild = true;
+                                    }
+                                    if (shouldMidRebuild) {
+                                        Log.i(TAG, "BitPerfect: Audio output route changed mid-buffer (wasDisconnect=" + wasDisconnect + ", wasConnect=" + wasConnect + ", forceMidRebuild=" + forceMidRebuild + ", oldId=" + oldDevId + ", newId=" + newDevId + "), rebuilding AudioTrack");
+                                        if (track != null) {
+                                            rampDownAudioTrackBeforeStop(track, true);
                                         }
-                                        track = null;
+                                        clearPreferredMixerIfMatches(epoch);
+                                        if (track != null) {
+                                            try { track.pause(); } catch (Exception ignored) {}
+                                            try { track.flush(); } catch (Exception ignored) {}
+                                            try { track.stop(); } catch (Exception ignored) {}
+                                            try { track.release(); } catch (Exception ignored) {}
+                                            if (mAudioTrack == track) {
+                                                mAudioTrack = null;
+                                            }
+                                            track = null;
+                                        }
                                         preferredDevice = newPreferred;
                                         int prevTrackRate = trackSampleRate;
                                         int[] midRebuiltEnc = new int[]{ trackPcmEncoding };
                                         int[] midRebuiltRate = new int[]{ trackSampleRate };
-                                        track = rebuildAudioTrackWith16BitFallback(audioAttributes, audioFormat, bufferSize, sampleRate, channelMask, pcmEncoding, preferredDevice, midRebuiltEnc, midRebuiltRate, epoch);
+                                        track = rebuildAudioTrackWith16BitFallback(audioAttributes, audioFormat, bufferSize, sampleRate, channelMask, pcmEncoding, preferredDevice, midRebuiltEnc, midRebuiltRate, epoch, true);
                                         currentTrackWrittenFrames = 0L;
                                         if (track == null) {
                                             pendingErrorReason = "[ROUTE] Bit-Perfect route switch AudioTrack uninitialized";
@@ -8222,18 +8382,26 @@ public class MainActivity extends AppCompatActivity {
                                         continue;
                                     }
                                 }
-                                if (!mIsPaused && !mIsStopped && track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                                        try { track.setVolume(mIsDucked ? 0.25f : AudioTrack.getMaxVolume()); } catch (Throwable ignored) {}
-                                    }
-                                    try { track.play(); } catch (Throwable ignored) {}
-                                    if (track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
-                                        zeroWriteStallCount++;
-                                        if (zeroWriteStallCount >= 50) {
+                                if (!mIsPaused && !mIsStopped && (track == null || track.getState() != AudioTrack.STATE_INITIALIZED || track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING)) {
+                                    if (track == null || track.getState() != AudioTrack.STATE_INITIALIZED) {
+                                        written = AudioTrack.ERROR_DEAD_OBJECT;
+                                    } else {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                                            try { track.setVolume(mIsDucked ? 0.25f : AudioTrack.getMaxVolume()); } catch (Throwable ignored) {}
+                                        }
+                                        try {
+                                            track.play();
+                                        } catch (IllegalStateException ise) {
                                             written = AudioTrack.ERROR_DEAD_OBJECT;
-                                        } else {
-                                            try { Thread.sleep(10); } catch (InterruptedException ie) { break; }
-                                            continue;
+                                        } catch (Throwable ignored) {}
+                                        if (written != AudioTrack.ERROR_DEAD_OBJECT && track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
+                                            zeroWriteStallCount++;
+                                            if (zeroWriteStallCount >= 50) {
+                                                written = AudioTrack.ERROR_DEAD_OBJECT;
+                                            } else {
+                                                try { Thread.sleep(10); } catch (InterruptedException ie) { break; }
+                                                continue;
+                                            }
                                         }
                                     }
                                 }
@@ -8276,7 +8444,7 @@ public class MainActivity extends AppCompatActivity {
                                     int prevTrackRate = trackSampleRate;
                                     int[] deadRebuiltEnc = new int[]{ trackPcmEncoding };
                                     int[] deadRebuiltRate = new int[]{ trackSampleRate };
-                                    track = rebuildAudioTrackWith16BitFallback(audioAttributes, audioFormat, bufferSize, sampleRate, channelMask, pcmEncoding, preferredDevice, deadRebuiltEnc, deadRebuiltRate, epoch);
+                                    track = rebuildAudioTrackWith16BitFallback(audioAttributes, audioFormat, bufferSize, sampleRate, channelMask, pcmEncoding, preferredDevice, deadRebuiltEnc, deadRebuiltRate, epoch, true);
                                     currentTrackWrittenFrames = 0L;
                                     if (track == null) {
                                         pendingErrorReason = "[ROUTE] Bit-Perfect AudioTrack rebuild uninitialized (" + sampleRate + "Hz/" + channels + "ch)";
@@ -9473,6 +9641,7 @@ public class MainActivity extends AppCompatActivity {
     public void pauseBitPerfectPlayback() {
         mPausedByTransientFocusLoss = false;
         mIsPlaybackTransitioning = false;
+        mLastPlayPauseTransportAtMs = SystemClock.elapsedRealtime();
         clearTrackTransitionHold();
         mBitPerfectPlayer.pause();
         clearTrackTransitionHold();
@@ -9480,6 +9649,7 @@ public class MainActivity extends AppCompatActivity {
 
     public void resumeBitPerfectPlayback() {
         mPausedByTransientFocusLoss = false;
+        mLastPlayPauseTransportAtMs = SystemClock.elapsedRealtime();
         mBitPerfectPlayer.resume();
     }
 
@@ -9501,6 +9671,7 @@ public class MainActivity extends AppCompatActivity {
         final boolean needWifi = mNextTrackIsRemote || (mBitPerfectPlayer != null && mBitPerfectPlayer.isRemoteStream());
         beginTrackTransitionHold(2500L, needWifi);
         mBitPerfectPlayer.stopForHandoff();
+        abandonAudioFocus();
     }
 
     public boolean isBitPerfectPlaying() {
@@ -9766,11 +9937,11 @@ public class MainActivity extends AppCompatActivity {
         public String getAppBuildInfoJson() {
             try {
                 android.content.pm.PackageInfo pi = mActivity.getPackageManager().getPackageInfo(mActivity.getPackageName(), 0);
-                String vName = pi != null && pi.versionName != null ? pi.versionName.replace("\"", "") : "3.9.104";
+                String vName = pi != null && pi.versionName != null ? pi.versionName.replace("\"", "") : "3.9.105";
                 String model = Build.MODEL != null ? Build.MODEL.replace("\"", "") : "Android";
                 return "{\"versionName\":\"" + vName + "\",\"sdkInt\":" + Build.VERSION.SDK_INT + ",\"model\":\"" + model + "\"}";
             } catch (Exception e) {
-                return "{\"versionName\":\"3.9.104\",\"sdkInt\":" + Build.VERSION.SDK_INT + ",\"model\":\"Android\"}";
+                return "{\"versionName\":\"3.9.105\",\"sdkInt\":" + Build.VERSION.SDK_INT + ",\"model\":\"Android\"}";
             }
         }
 
@@ -10036,72 +10207,426 @@ public class MainActivity extends AppCompatActivity {
 
         private static String extractFlacVorbisLyricsFromFile(File f) {
             if (f == null || !f.exists() || !f.isFile() || !f.canRead()) return "";
-            try (java.io.RandomAccessFile raf = new java.io.RandomAccessFile(f, "r")) {
-                long fileLen = raf.length();
-                if (fileLen < 42L) return "";
-                byte[] lead = new byte[14];
-                raf.readFully(lead);
-                long pos = 0L;
-                if (lead[0] == 'I' && lead[1] == 'D' && lead[2] == '3') {
-                    int flags = lead[5] & 0xFF;
-                    int tagSize = ((lead[6] & 0x7F) << 21)
-                            | ((lead[7] & 0x7F) << 14)
-                            | ((lead[8] & 0x7F) << 7)
-                            | (lead[9] & 0x7F);
-                    pos = 10L + tagSize + ((flags & 0x10) != 0 ? 10L : 0L);
+            try (FileInputStream fis = new FileInputStream(f)) {
+                return extractFlacVorbisLyricsFromStream(fis);
+            } catch (Throwable ignored) {}
+            return "";
+        }
+
+        private static String parseFlacVorbisCommentsLyrics(byte[] vc, int blockLen) {
+            if (vc == null || blockLen < 8 || blockLen > vc.length) return "";
+            int vp = 0;
+            long vendorLen = readLeUint32(vc, vp);
+            vp += 4;
+            if (vendorLen < 0L || vendorLen > blockLen || vp + (int) vendorLen + 4 > blockLen) return "";
+            vp += (int) vendorLen;
+            long count = readLeUint32(vc, vp);
+            vp += 4;
+            String unsynced = "";
+            for (long i = 0; i < count && i < 512L && vp + 4 <= blockLen; i++) {
+                long itemLen = readLeUint32(vc, vp);
+                vp += 4;
+                if (itemLen < 0L || itemLen > (blockLen - vp)) break;
+                String entry = new String(vc, vp, (int) itemLen, StandardCharsets.UTF_8);
+                vp += (int) itemLen;
+                int eq = entry.indexOf('=');
+                if (eq > 0) {
+                    String key = entry.substring(0, eq).trim().toUpperCase(Locale.US);
+                    String val = entry.substring(eq + 1).replace("\uFEFF", "").trim();
+                    if (("LYRICS".equals(key) || "SYNCEDLYRICS".equals(key)) && !val.isEmpty()) {
+                        return val;
+                    } else if ("UNSYNCEDLYRICS".equals(key) && unsynced.isEmpty() && !val.isEmpty()) {
+                        unsynced = val;
+                    }
                 }
-                if (pos < 0L || pos + 4L > fileLen) return "";
-                raf.seek(pos);
+            }
+            return unsynced;
+        }
+
+        private static String extractFlacVorbisLyricsFromStream(@Nullable InputStream rawIn) {
+            if (rawIn == null) return "";
+            try {
                 byte[] magic = new byte[4];
-                raf.readFully(magic);
+                if (!readFullyLenient(rawIn, magic, 0, 4)) return "";
+                if (magic[0] == 'I' && magic[1] == 'D' && magic[2] == '3') {
+                    byte[] id3Rest = new byte[6];
+                    if (!readFullyLenient(rawIn, id3Rest, 0, 6)) return "";
+                    int flags = id3Rest[1] & 0xFF;
+                    long tagSize = ((long) (id3Rest[2] & 0x7F) << 21)
+                            | ((long) (id3Rest[3] & 0x7F) << 14)
+                            | ((long) (id3Rest[4] & 0x7F) << 7)
+                            | (long) (id3Rest[5] & 0x7F);
+                    long skipId3 = tagSize + ((flags & 0x10) != 0 ? 10L : 0L);
+                    if (skipId3 < 0L || skipId3 > 16L * 1024L * 1024L || !skipFullyLenient(rawIn, skipId3)) return "";
+                    if (!readFullyLenient(rawIn, magic, 0, 4)) return "";
+                }
                 if (magic[0] != 'f' || magic[1] != 'L' || magic[2] != 'a' || magic[3] != 'C') return "";
-                pos += 4L;
-                long maxScanPos = 16L * 1024L * 1024L;
                 byte[] bh = new byte[4];
-                for (int guard = 0; guard < 128 && pos + 4L <= fileLen && pos <= maxScanPos; guard++) {
-                    raf.seek(pos);
-                    raf.readFully(bh);
+                long totalRead = 4L;
+                for (int guard = 0; guard < 128 && totalRead < 16L * 1024L * 1024L; guard++) {
+                    if (!readFullyLenient(rawIn, bh, 0, 4)) break;
+                    totalRead += 4L;
                     int hdr = bh[0] & 0xFF;
                     boolean isLast = (hdr & 0x80) != 0;
                     int blockType = hdr & 0x7F;
                     int blockLen = ((bh[1] & 0xFF) << 16) | ((bh[2] & 0xFF) << 8) | (bh[3] & 0xFF);
-                    long dataStart = pos + 4L;
-                    long dataEnd = dataStart + blockLen;
-                    if (blockLen < 0 || dataEnd > fileLen) break;
+                    if (blockLen < 0) break;
                     if (blockType == 4 && blockLen >= 8 && blockLen <= MAX_LOCAL_FLAC_VORBIS_BYTES) {
                         byte[] vc = new byte[blockLen];
-                        raf.readFully(vc);
-                        int vp = 0;
-                        long vendorLen = readLeUint32(vc, vp);
-                        vp += 4;
-                        if (vendorLen >= 0L && vendorLen <= blockLen && vp + (int) vendorLen + 4 <= blockLen) {
-                            vp += (int) vendorLen;
-                            long count = readLeUint32(vc, vp);
-                            vp += 4;
-                            String unsynced = "";
-                            for (long i = 0; i < count && i < 512L && vp + 4 <= blockLen; i++) {
-                                long itemLen = readLeUint32(vc, vp);
-                                vp += 4;
-                                if (itemLen < 0L || itemLen > (blockLen - vp)) break;
-                                String entry = new String(vc, vp, (int) itemLen, StandardCharsets.UTF_8);
-                                vp += (int) itemLen;
-                                int eq = entry.indexOf('=');
-                                if (eq > 0) {
-                                    String key = entry.substring(0, eq).trim().toUpperCase(Locale.US);
-                                    String val = entry.substring(eq + 1).replace("\uFEFF", "").trim();
-                                    if (("LYRICS".equals(key) || "SYNCEDLYRICS".equals(key)) && !val.isEmpty()) {
-                                        return val;
-                                    } else if ("UNSYNCEDLYRICS".equals(key) && unsynced.isEmpty() && !val.isEmpty()) {
-                                        unsynced = val;
-                                    }
-                                }
-                            }
-                            if (!unsynced.isEmpty()) return unsynced;
-                        }
+                        if (!readFullyLenient(rawIn, vc, 0, blockLen)) break;
+                        totalRead += blockLen;
+                        String parsed = parseFlacVorbisCommentsLyrics(vc, blockLen);
+                        if (!parsed.isEmpty()) return parsed;
+                    } else {
+                        if (blockLen > 16 * 1024 * 1024 || !skipFullyLenient(rawIn, blockLen)) break;
+                        totalRead += blockLen;
                     }
-                    pos = dataEnd;
                     if (isLast) break;
                 }
+            } catch (Throwable ignored) {}
+            return "";
+        }
+
+        private static int decodeSynchsafe32(byte[] buf, int off) {
+            return ((buf[off] & 0x7F) << 21)
+                    | ((buf[off + 1] & 0x7F) << 14)
+                    | ((buf[off + 2] & 0x7F) << 7)
+                    | (buf[off + 3] & 0x7F);
+        }
+
+        private static long decodeUint32Be(byte[] buf, int off) {
+            return (((long) (buf[off] & 0xFF)) << 24)
+                    | (((long) (buf[off + 1] & 0xFF)) << 16)
+                    | (((long) (buf[off + 2] & 0xFF)) << 8)
+                    | ((long) (buf[off + 3] & 0xFF));
+        }
+
+        private static String decodeId3Text(int encoding, byte[] buf, int off, int len) {
+            if (buf == null || off < 0 || len <= 0 || off + len > buf.length) return "";
+            if (encoding == 1 || encoding == 2) {
+                if ((len & 1) != 0 && len > 0 && buf[off + len - 1] == 0) len--;
+                while (len >= 2 && buf[off + len - 1] == 0 && buf[off + len - 2] == 0) len -= 2;
+            } else {
+                while (len > 0 && buf[off + len - 1] == 0) len--;
+            }
+            if (len <= 0) return "";
+            String out;
+            if (encoding == 1) {
+                if (len >= 2 && (buf[off] & 0xFF) == 0xFF && (buf[off + 1] & 0xFF) == 0xFE) {
+                    out = new String(buf, off + 2, len - 2, StandardCharsets.UTF_16LE);
+                } else if (len >= 2 && (buf[off] & 0xFF) == 0xFE && (buf[off + 1] & 0xFF) == 0xFF) {
+                    out = new String(buf, off + 2, len - 2, StandardCharsets.UTF_16BE);
+                } else {
+                    out = new String(buf, off, len, StandardCharsets.UTF_16);
+                }
+            } else if (encoding == 2) {
+                out = new String(buf, off, len, StandardCharsets.UTF_16BE);
+            } else if (encoding == 3) {
+                out = new String(buf, off, len, StandardCharsets.UTF_8);
+            } else {
+                out = new String(buf, off, len, StandardCharsets.ISO_8859_1);
+            }
+            return out.replace("\u0000", "").replace("\uFEFF", "").trim();
+        }
+
+        private static int findId3TerminatorEnd(int encoding, byte[] buf, int start, int end) {
+            if (buf == null || start < 0) return -1;
+            int limit = Math.min(end, buf.length);
+            boolean twoByte = (encoding == 1 || encoding == 2);
+            if (twoByte) {
+                for (int i = start; i + 1 < limit; i += 2) {
+                    if (buf[i] == 0 && buf[i + 1] == 0) return i + 2;
+                }
+            } else {
+                for (int i = start; i < limit; i++) {
+                    if (buf[i] == 0) return i + 1;
+                }
+            }
+            return -1;
+        }
+
+        private static String parseId3UsltFrame(byte[] payload, int len) {
+            if (payload == null || len <= 4 || len > payload.length) return "";
+            int enc = payload[0] & 0xFF;
+            int textStart = findId3TerminatorEnd(enc, payload, 4, len);
+            if (textStart < 0 || textStart >= len) return "";
+            return decodeId3Text(enc, payload, textStart, len - textStart);
+        }
+
+        private static String parseId3SyltFrame(byte[] payload, int len) {
+            if (payload == null || len <= 6 || len > payload.length) return "";
+            int enc = payload[0] & 0xFF;
+            int tsFmt = payload[4] & 0xFF;
+            if (tsFmt != 2) return "";
+            int pos = findId3TerminatorEnd(enc, payload, 6, len);
+            if (pos < 0 || pos >= len) return "";
+            boolean twoByte = (enc == 1 || enc == 2);
+            StringBuilder lrc = new StringBuilder();
+            for (int iter = 0; iter < 4096 && pos < len; iter++) {
+                int nulTermEnd = findId3TerminatorEnd(enc, payload, pos, len);
+                if (nulTermEnd < 0 || nulTermEnd + 4 > len) break;
+                int textLen = nulTermEnd - pos - (twoByte ? 2 : 1);
+                String lineText = textLen > 0 ? decodeId3Text(enc, payload, pos, textLen).replace('\r', ' ').replace('\n', ' ').trim() : "";
+                long ms = decodeUint32Be(payload, nulTermEnd);
+                long totalCs = Math.max(0L, ms / 10L);
+                long mins = totalCs / 6000L;
+                long secs = (totalCs / 100L) % 60L;
+                long cs = totalCs % 100L;
+                lrc.append(String.format(Locale.US, "[%02d:%02d.%02d]%s\n", mins, secs, cs, lineText));
+                pos = nulTermEnd + 4;
+            }
+            return lrc.toString().trim();
+        }
+
+        private static String extractId3v2LyricsFromChannel(java.nio.channels.FileChannel ch) {
+            if (ch == null) return "";
+            try {
+                long fileLen = ch.size();
+                if (fileLen < 20L) return "";
+                byte[] magic = new byte[12];
+                ch.position(0L);
+                java.nio.ByteBuffer mb = java.nio.ByteBuffer.wrap(magic);
+                while (mb.hasRemaining()) {
+                    if (ch.read(mb) < 0) break;
+                }
+                if (mb.position() < 4) return "";
+                long id3Offset = -1L;
+                long id3MaxRegionEnd = fileLen;
+                if (magic[0] == 'D' && magic[1] == 'S' && magic[2] == 'D' && magic[3] == ' ' && fileLen >= 38L) {
+                    byte[] ptrBytes = new byte[8];
+                    ch.position(20L);
+                    java.nio.ByteBuffer pb = java.nio.ByteBuffer.wrap(ptrBytes);
+                    while (pb.hasRemaining()) {
+                        if (ch.read(pb) < 0) return "";
+                    }
+                    long ptr = 0L;
+                    for (int i = 0; i < 8; i++) ptr |= ((long) (ptrBytes[i] & 0xFF)) << (i * 8);
+                    if (ptr >= 28L && ptr + 10L < fileLen) id3Offset = ptr;
+                } else if (magic[0] == 'I' && magic[1] == 'D' && magic[2] == '3') {
+                    id3Offset = 0L;
+                } else if (mb.position() >= 12 && magic[0] == 'R' && magic[1] == 'I' && magic[2] == 'F' && magic[3] == 'F'
+                        && magic[8] == 'W' && magic[9] == 'A' && magic[10] == 'V' && magic[11] == 'E') {
+                    byte[] chkHdr = new byte[8];
+                    long pos = 12L;
+                    for (int iter = 0; iter < 128 && pos + 8L <= fileLen; iter++) {
+                        ch.position(pos);
+                        java.nio.ByteBuffer hb = java.nio.ByteBuffer.wrap(chkHdr);
+                        while (hb.hasRemaining()) {
+                            if (ch.read(hb) < 0) break;
+                        }
+                        if (hb.hasRemaining()) break;
+                        long chunkSize = readLeUint32(chkHdr, 4);
+                        if (chunkSize < 0L) break;
+                        long dataStart = pos + 8L;
+                        long paddedSize = chunkSize + (chunkSize & 1L);
+                        long nextPos = dataStart + paddedSize;
+                        if (dataStart > fileLen || nextPos <= pos) break;
+                        String cid = new String(chkHdr, 0, 4, StandardCharsets.US_ASCII);
+                        if ("id3 ".equalsIgnoreCase(cid) && chunkSize > 20L && dataStart + 10L < fileLen) {
+                            id3Offset = dataStart;
+                            id3MaxRegionEnd = Math.min(fileLen, dataStart + chunkSize);
+                            break;
+                        }
+                        pos = nextPos;
+                    }
+                }
+                if (id3Offset < 0L || id3Offset + 10L > id3MaxRegionEnd) return "";
+                byte[] hdr = new byte[10];
+                ch.position(id3Offset);
+                java.nio.ByteBuffer hb = java.nio.ByteBuffer.wrap(hdr);
+                while (hb.hasRemaining()) {
+                    if (ch.read(hb) < 0) return "";
+                }
+                if (hdr[0] != 'I' || hdr[1] != 'D' || hdr[2] != '3') return "";
+                int majorVer = hdr[3] & 0xFF;
+                int flags = hdr[5] & 0xFF;
+                int tagSize = decodeSynchsafe32(hdr, 6);
+                if (tagSize <= 0) return "";
+                long pos = id3Offset + 10L;
+                long tagEnd = Math.min(id3MaxRegionEnd, pos + Math.min((long) tagSize, 16L * 1024L * 1024L));
+                if ((flags & 0x40) != 0 && (majorVer == 3 || majorVer == 4) && pos + 4L <= tagEnd) {
+                    byte[] extHdr = new byte[4];
+                    ch.position(pos);
+                    java.nio.ByteBuffer eb = java.nio.ByteBuffer.wrap(extHdr);
+                    while (eb.hasRemaining()) {
+                        if (ch.read(eb) < 0) break;
+                    }
+                    long extSize = (majorVer == 4) ? decodeSynchsafe32(extHdr, 0) : (decodeUint32Be(extHdr, 0) + 4L);
+                    if (extSize >= 4L && pos + extSize <= tagEnd) pos += extSize;
+                }
+                int frameHdrLen = (majorVer == 2) ? 6 : 10;
+                byte[] fHdr = new byte[10];
+                String usltFallback = "";
+                for (int iter = 0; iter < 128 && pos + frameHdrLen <= tagEnd; iter++) {
+                    ch.position(pos);
+                    java.nio.ByteBuffer fb = java.nio.ByteBuffer.wrap(fHdr, 0, frameHdrLen);
+                    while (fb.hasRemaining()) {
+                        if (ch.read(fb) < 0) break;
+                    }
+                    if (fb.hasRemaining()) break;
+                    if (fHdr[0] == 0) break;
+                    String fid = new String(fHdr, 0, (majorVer == 2) ? 3 : 4, StandardCharsets.US_ASCII);
+                    long frameSize;
+                    if (majorVer == 2) {
+                        frameSize = ((fHdr[3] & 0xFFL) << 16) | ((fHdr[4] & 0xFFL) << 8) | (fHdr[5] & 0xFFL);
+                    } else if (majorVer == 4) {
+                        frameSize = decodeSynchsafe32(fHdr, 4);
+                    } else {
+                        frameSize = decodeUint32Be(fHdr, 4);
+                    }
+                    long dataStart = pos + frameHdrLen;
+                    if (frameSize <= 0L || dataStart + frameSize > tagEnd) break;
+                    boolean isSylt = "SYLT".equals(fid) || "SLT".equals(fid);
+                    boolean isUslt = "USLT".equals(fid) || "ULT".equals(fid);
+                    if ((isSylt || isUslt) && frameSize > 4L && frameSize <= MAX_LOCAL_LYRICS_TEXT_BYTES) {
+                        int readSz = (int) frameSize;
+                        byte[] payload = new byte[readSz];
+                        ch.position(dataStart);
+                        java.nio.ByteBuffer pb = java.nio.ByteBuffer.wrap(payload);
+                        while (pb.hasRemaining()) {
+                            if (ch.read(pb) < 0) break;
+                        }
+                        int actual = readSz - pb.remaining();
+                        int payloadOff = 0;
+                        if (majorVer == 4 && (fHdr[9] & 0x01) != 0 && actual > 4) {
+                            payloadOff = 4;
+                        }
+                        if (payloadOff > 0 && actual > payloadOff) {
+                            byte[] trimmed = new byte[actual - payloadOff];
+                            System.arraycopy(payload, payloadOff, trimmed, 0, trimmed.length);
+                            payload = trimmed;
+                            actual = trimmed.length;
+                        }
+                        if (isSylt) {
+                            String sylt = parseId3SyltFrame(payload, actual);
+                            if (!sylt.isEmpty()) return sylt;
+                        } else if (usltFallback.isEmpty()) {
+                            String uslt = parseId3UsltFrame(payload, actual);
+                            if (!uslt.isEmpty()) usltFallback = uslt;
+                        }
+                    }
+                    pos = dataStart + frameSize;
+                }
+                return usltFallback;
+            } catch (Throwable ignored) {}
+            return "";
+        }
+
+        private static String extractId3v2LyricsFromStream(@Nullable InputStream rawIn) {
+            if (rawIn == null) return "";
+            try {
+                byte[] hdr = new byte[10];
+                if (!readFullyLenient(rawIn, hdr, 0, 10)) return "";
+                if (hdr[0] != 'I' || hdr[1] != 'D' || hdr[2] != '3') return "";
+                int majorVer = hdr[3] & 0xFF;
+                int flags = hdr[5] & 0xFF;
+                int tagSize = decodeSynchsafe32(hdr, 6);
+                if (tagSize <= 0 || tagSize > 16 * 1024 * 1024) return "";
+                int remaining = tagSize;
+                if ((flags & 0x40) != 0 && (majorVer == 3 || majorVer == 4) && remaining >= 4) {
+                    byte[] extHdr = new byte[4];
+                    if (!readFullyLenient(rawIn, extHdr, 0, 4)) return "";
+                    remaining -= 4;
+                    long extSkip = (majorVer == 4) ? (decodeSynchsafe32(extHdr, 0) - 4L) : decodeUint32Be(extHdr, 0);
+                    if (extSkip > 0L && extSkip <= remaining) {
+                        if (!skipFullyLenient(rawIn, extSkip)) return "";
+                        remaining -= (int) extSkip;
+                    }
+                }
+                int frameHdrLen = (majorVer == 2) ? 6 : 10;
+                byte[] fHdr = new byte[10];
+                String usltFallback = "";
+                for (int iter = 0; iter < 128 && remaining >= frameHdrLen; iter++) {
+                    if (!readFullyLenient(rawIn, fHdr, 0, frameHdrLen)) break;
+                    remaining -= frameHdrLen;
+                    if (fHdr[0] == 0) break;
+                    String fid = new String(fHdr, 0, (majorVer == 2) ? 3 : 4, StandardCharsets.US_ASCII);
+                    long frameSize;
+                    if (majorVer == 2) {
+                        frameSize = ((fHdr[3] & 0xFFL) << 16) | ((fHdr[4] & 0xFFL) << 8) | (fHdr[5] & 0xFFL);
+                    } else if (majorVer == 4) {
+                        frameSize = decodeSynchsafe32(fHdr, 4);
+                    } else {
+                        frameSize = decodeUint32Be(fHdr, 4);
+                    }
+                    if (frameSize <= 0L || frameSize > remaining) break;
+                    boolean isSylt = "SYLT".equals(fid) || "SLT".equals(fid);
+                    boolean isUslt = "USLT".equals(fid) || "ULT".equals(fid);
+                    if ((isSylt || isUslt) && frameSize > 4L && frameSize <= MAX_LOCAL_LYRICS_TEXT_BYTES) {
+                        int readSz = (int) frameSize;
+                        byte[] payload = new byte[readSz];
+                        if (!readFullyLenient(rawIn, payload, 0, readSz)) break;
+                        remaining -= readSz;
+                        int actual = readSz;
+                        if (majorVer == 4 && (fHdr[9] & 0x01) != 0 && actual > 4) {
+                            byte[] trimmed = new byte[actual - 4];
+                            System.arraycopy(payload, 4, trimmed, 0, trimmed.length);
+                            payload = trimmed;
+                            actual = trimmed.length;
+                        }
+                        if (isSylt) {
+                            String sylt = parseId3SyltFrame(payload, actual);
+                            if (!sylt.isEmpty()) return sylt;
+                        } else if (usltFallback.isEmpty()) {
+                            String uslt = parseId3UsltFrame(payload, actual);
+                            if (!uslt.isEmpty()) usltFallback = uslt;
+                        }
+                    } else {
+                        if (!skipFullyLenient(rawIn, frameSize)) break;
+                        remaining -= (int) frameSize;
+                    }
+                }
+                return usltFallback;
+            } catch (Throwable ignored) {}
+            return "";
+        }
+
+        private static String extractMp4LyricsFromChannel(java.nio.channels.FileChannel ch) {
+            if (ch == null) return "";
+            try {
+                long fileLen = ch.size();
+                if (fileLen < 32L) return "";
+                byte[] head = new byte[12];
+                ch.position(0L);
+                java.nio.ByteBuffer hb = java.nio.ByteBuffer.wrap(head);
+                while (hb.hasRemaining()) {
+                    if (ch.read(hb) < 0) return "";
+                }
+                if (head[4] != 'f' || head[5] != 't' || head[6] != 'y' || head[7] != 'p') return "";
+                long[] moov = findMp4BoxRange(ch, 0L, fileLen, "moov");
+                if (moov == null) return "";
+                long[] udta = findMp4BoxRange(ch, moov[0], moov[1], "udta");
+                if (udta == null) return "";
+                long[] meta = findMp4BoxRange(ch, udta[0], udta[1], "meta");
+                if (meta == null || meta[1] - meta[0] <= 12L) return "";
+                long[] ilst = findMp4BoxRange(ch, meta[0] + 4L, meta[1], "ilst");
+                if (ilst == null) return "";
+                long[] lyr = findMp4BoxRange(ch, ilst[0], ilst[1], "\u00A9lyr");
+                if (lyr == null) return "";
+                long[] data = findMp4BoxRange(ch, lyr[0], lyr[1], "data");
+                if (data == null || data[1] - data[0] <= 8L) return "";
+                byte[] typeHdr = new byte[8];
+                ch.position(data[0]);
+                java.nio.ByteBuffer tb = java.nio.ByteBuffer.wrap(typeHdr);
+                while (tb.hasRemaining()) {
+                    if (ch.read(tb) < 0) return "";
+                }
+                int dataType = typeHdr[3] & 0xFF;
+                long textStart = data[0] + 8L;
+                long textLen = data[1] - textStart;
+                if (textLen <= 0L || textLen > MAX_LOCAL_LYRICS_TEXT_BYTES) return "";
+                byte[] raw = new byte[(int) textLen];
+                ch.position(textStart);
+                java.nio.ByteBuffer rb = java.nio.ByteBuffer.wrap(raw);
+                while (rb.hasRemaining()) {
+                    if (ch.read(rb) < 0) break;
+                }
+                int actual = (int) textLen - rb.remaining();
+                if (actual <= 0) return "";
+                String txt = (dataType == 2)
+                        ? new String(raw, 0, actual, StandardCharsets.UTF_16BE)
+                        : new String(raw, 0, actual, StandardCharsets.UTF_8);
+                return txt.replace("\u0000", "").replace("\uFEFF", "").trim();
             } catch (Throwable ignored) {}
             return "";
         }
@@ -10167,6 +10692,41 @@ public class MainActivity extends AppCompatActivity {
             return null;
         }
 
+        private String resolveSafAudioDisplayName(@Nullable String filePath, @Nullable Uri parsedContentUri) {
+            String rawName = "";
+            if (parsedContentUri == null) return rawName;
+            try {
+                SafParentContext safCtx = mActivity.resolveSafParentContext(filePath, parsedContentUri);
+                if (safCtx != null && safCtx.fileName != null && !safCtx.fileName.isEmpty()) {
+                    rawName = safCtx.fileName;
+                }
+            } catch (Throwable ignored) {}
+            if (rawName.isEmpty()) {
+                try {
+                    ContentResolver resolver = mActivity.getContentResolver();
+                    if (resolver != null) {
+                        try (Cursor c = resolver.query(parsedContentUri, new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                            if (c != null && c.moveToFirst()) {
+                                int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                                if (idx >= 0 && !c.isNull(idx)) {
+                                    String dn = c.getString(idx);
+                                    if (dn != null && !dn.trim().isEmpty()) rawName = dn.trim();
+                                }
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+            if (rawName.isEmpty()) {
+                String seg = parsedContentUri.getLastPathSegment();
+                if (seg != null && !seg.trim().isEmpty()) {
+                    int slash = seg.lastIndexOf('/');
+                    rawName = slash >= 0 ? seg.substring(slash + 1) : seg;
+                }
+            }
+            return rawName;
+        }
+
         @JavascriptInterface
         public String readLocalLyrics(@Nullable String filePath, @Nullable String contentUri) {
             try {
@@ -10186,6 +10746,9 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 String rawName = (audioFile != null && audioFile.exists()) ? audioFile.getName() : "";
+                if (rawName.isEmpty() && parsedContentUri != null) {
+                    rawName = resolveSafAudioDisplayName(filePath, parsedContentUri);
+                }
                 String normBaseName = "";
                 if (!rawName.isEmpty()) {
                     int dot = rawName.lastIndexOf('.');
@@ -10225,9 +10788,66 @@ public class MainActivity extends AppCompatActivity {
                     String safSidecar = readLocalTextFile(safSibling.toString());
                     if (!safSidecar.isEmpty()) return safSidecar;
                 }
-                if (audioFile != null && audioFile.exists() && audioFile.isFile() && rawName.toLowerCase(Locale.US).endsWith(".flac")) {
-                    String embedded = extractFlacVorbisLyricsFromFile(audioFile);
-                    if (!embedded.isEmpty()) return embedded;
+                String lowerName = rawName.toLowerCase(Locale.US);
+                boolean hasAudioFile = (audioFile != null && audioFile.exists() && audioFile.isFile() && audioFile.canRead());
+                boolean isFlac = lowerName.endsWith(".flac") || lowerName.isEmpty();
+                boolean isMp4 = lowerName.endsWith(".m4a") || lowerName.endsWith(".mp4") || lowerName.endsWith(".alac") || lowerName.endsWith(".m4b") || lowerName.isEmpty();
+                boolean isId3Container = lowerName.endsWith(".mp3") || lowerName.endsWith(".dsf") || lowerName.endsWith(".wav") || lowerName.endsWith(".aif") || lowerName.endsWith(".aiff") || lowerName.isEmpty();
+
+                if (isFlac) {
+                    if (hasAudioFile) {
+                        String embedded = extractFlacVorbisLyricsFromFile(audioFile);
+                        if (!embedded.isEmpty()) return embedded;
+                    } else if (parsedContentUri != null) {
+                        ContentResolver resolver = mActivity.getContentResolver();
+                        if (resolver != null) {
+                            try (InputStream is = resolver.openInputStream(parsedContentUri)) {
+                                String embedded = extractFlacVorbisLyricsFromStream(is);
+                                if (!embedded.isEmpty()) return embedded;
+                            } catch (Throwable ignored) {}
+                        }
+                    }
+                }
+
+                if (hasAudioFile && (isMp4 || isId3Container)) {
+                    try (RandomAccessFile raf = new RandomAccessFile(audioFile, "r")) {
+                        java.nio.channels.FileChannel ch = raf.getChannel();
+                        if (isMp4) {
+                            String mp4Lyr = extractMp4LyricsFromChannel(ch);
+                            if (!mp4Lyr.isEmpty()) return mp4Lyr;
+                        }
+                        if (isId3Container) {
+                            String id3Lyr = extractId3v2LyricsFromChannel(ch);
+                            if (!id3Lyr.isEmpty()) return id3Lyr;
+                        }
+                    } catch (Throwable ignored) {}
+                }
+
+                if (!hasAudioFile && parsedContentUri != null && (isMp4 || isId3Container)) {
+                    ContentResolver resolver = mActivity.getContentResolver();
+                    if (resolver != null) {
+                        try (ParcelFileDescriptor pfd = resolver.openFileDescriptor(parsedContentUri, "r")) {
+                            if (pfd != null) {
+                                try (FileInputStream fis = new FileInputStream(pfd.getFileDescriptor())) {
+                                    java.nio.channels.FileChannel ch = fis.getChannel();
+                                    if (isMp4) {
+                                        String mp4Lyr = extractMp4LyricsFromChannel(ch);
+                                        if (!mp4Lyr.isEmpty()) return mp4Lyr;
+                                    }
+                                    if (isId3Container) {
+                                        String id3Lyr = extractId3v2LyricsFromChannel(ch);
+                                        if (!id3Lyr.isEmpty()) return id3Lyr;
+                                    }
+                                }
+                            }
+                        } catch (Throwable ignored) {}
+                        if (isId3Container) {
+                            try (InputStream is = resolver.openInputStream(parsedContentUri)) {
+                                String id3StreamLyr = extractId3v2LyricsFromStream(is);
+                                if (!id3StreamLyr.isEmpty()) return id3StreamLyr;
+                            } catch (Throwable ignored) {}
+                        }
+                    }
                 }
             } catch (Throwable ignored) {}
             return "";

@@ -175,6 +175,7 @@
    * Returns: { metadata: { title, artist, album, length, duration_ms, offset }, lines: [...] }
    */
   function parseLrc(lrcString) {
+    const opts = (arguments.length > 1 && arguments[1] && typeof arguments[1] === 'object') ? arguments[1] : null;
     const metadata = {
       title: '',
       artist: '',
@@ -185,11 +186,12 @@
     const lines = [];
 
     if (!lrcString || typeof lrcString !== 'string') {
-      return { metadata, lines };
+      return (opts && opts.applyOffset === true) ? { metadata, lines, _offsetApplied: true } : { metadata, lines };
     }
 
-    const rawLines = lrcString.split(/\r?\n/);
+    const rawLines = lrcString.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
     const lineTagRegex = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
+    const lineTagTestRegex = /\[(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?\]/;
     const metaTagRegex = /^\[([a-zA-Z]+)\s*:\s*([^\]]*)\]/;
     const wordTagRegex = /<(\d{1,3}):(\d{2})(?:[.:](\d{1,3}))?>/g;
 
@@ -201,7 +203,7 @@
 
       // 1. Check for metadata tags: [ti:], [ar:], [al:], [length:], [offset:], etc.
       const metaMatch = raw.match(metaTagRegex);
-      if (metaMatch && !lineTagRegex.test(raw)) {
+      if (metaMatch && !lineTagTestRegex.test(raw)) {
         const key = metaMatch[1].toLowerCase();
         const value = metaMatch[2].trim();
         if (key === 'ti' || key === 'title') metadata.title = value;
@@ -336,6 +338,14 @@
         }
       }
       lines.push(line);
+    }
+
+    if (opts && opts.applyOffset === true) {
+      if (metadata.offset !== 0 && lines.length > 0) {
+        shiftLyrics(lines, metadata.offset);
+        lines.sort((a, b) => a.start_ms - b.start_ms);
+      }
+      return { metadata, lines, _offsetApplied: true };
     }
 
     return { metadata, lines };
