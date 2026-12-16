@@ -56,7 +56,7 @@ test('2. index.html Non-Blocking CDN & Local Fallbacks for Offline Reliability',
   const html = fs.readFileSync(INDEX_HTML, 'utf8');
   assert.ok(!html.includes('<script src="https://cdn.tailwindcss.com"></script>'), 'Tailwind CDN must not be a blocking synchronous script in head');
   assert.ok(html.includes('https://cdn.tailwindcss.com'), 'Tailwind CDN fallback must be loaded dynamically/asynchronously');
-  assert.ok(html.includes('<script async src="https://alcdn.msauth.net'), 'MSAL CDN must be loaded asynchronously');
+  assert.ok(html.includes('<script async src="https://cdn.jsdelivr.net/npm/@azure/msal-browser'), 'MSAL CDN must be loaded asynchronously');
   assert.ok(html.includes('<script async src="https://cdn.jsdelivr.net'), 'jsmediatags CDN must be loaded asynchronously');
 });
 

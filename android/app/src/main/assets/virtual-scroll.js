@@ -96,7 +96,7 @@
     const duration = typeof options.formatTime === 'function' 
       ? options.formatTime(track.duration) 
       : (track.duration ? `${Math.floor(track.duration / 60)}:${String(Math.floor(track.duration % 60)).padStart(2, '0')}` : '—');
-    const coverHtml = track.cover ? `<img src="${escapeHtml(track.cover)}" class="h-full w-full object-contain" alt="">` : '♫';
+    const coverHtml = track.cover ? `<img src="${escapeHtml(track.cover)}" referrerpolicy="no-referrer" class="h-full w-full object-contain" alt="">` : '♫';
     const overlayHtml = active ? '<span class="track-playing-overlay absolute inset-0 grid place-items-center bg-black/45 text-white">♫</span>' : '';
     const trackIdx = index + 1;
     const rating = track.rating || 0;
@@ -152,8 +152,15 @@
       this.currentWindow = null;
       this.rafPending = false;
       this._scrollTarget = null;
+      this._attachedScrollTarget = null;
+      this._attachedWindowScroll = false;
       this._scrollListenerAttached = false;
+      this._resizeListenerAttached = false;
       this._boundOnScroll = this.onScroll.bind(this);
+      this._boundOnResize = this.onResize.bind(this);
+      this._boundOnClick = null;
+      this._boundOnContextMenu = null;
+      this._boundOnKeyDown = null;
 
       this.init();
     }
@@ -161,6 +168,7 @@
     init() {
       if (!this.container) return;
       this.attachScrollListener();
+      this.attachResizeListener();
       this.attachDelegatedEvents();
     }
 
@@ -174,16 +182,16 @@
 
     getScrollTarget() {
       if (this.options.scrollContainer) return this.options.scrollContainer;
-      if (this._scrollTarget) return this._scrollTarget;
 
       if (typeof window !== 'undefined' && typeof document !== 'undefined') {
         const isMobileOrDap = window.innerWidth <= 768 || Boolean(window.isNativeAndroid || window.NocturneNative);
+        const isDesktopWidth = typeof window.innerWidth !== 'number' || window.innerWidth >= 1024;
         const contentCol = document.getElementById('content-col');
         if (contentCol) {
           const style = window.getComputedStyle ? window.getComputedStyle(contentCol) : null;
           const overflowY = style ? style.overflowY : '';
           const colScrollable = overflowY === 'auto' || overflowY === 'scroll';
-          if (colScrollable && (!isMobileOrDap || window.innerWidth >= 1024)) {
+          if (colScrollable && isDesktopWidth && (!isMobileOrDap || window.innerWidth >= 1024)) {
             this._scrollTarget = contentCol;
             return contentCol;
           }
@@ -214,6 +222,9 @@
       }
 
       const target = this.getScrollTarget();
+      if (this._scrollListenerAttached && target !== this._attachedScrollTarget) {
+        this.attachScrollListener();
+      }
       let scrollTop = 0;
       let containerHeight = 600;
 
@@ -241,6 +252,8 @@
       }
       if (this.options.containerHeight !== undefined) {
         containerHeight = Math.max(0, parseFloat(this.options.containerHeight) || 600);
+      } else if (typeof window !== 'undefined' && typeof window.innerHeight === 'number' && window.innerHeight > 0) {
+        containerHeight = Math.min(containerHeight, Math.max(window.innerHeight, 320));
       }
 
       return { scrollTop, containerHeight };
@@ -283,27 +296,64 @@
       });
     }
 
+    onResize() {
+      if (this._scrollListenerAttached) {
+        const nextTarget = this.getScrollTarget();
+        if (nextTarget !== this._attachedScrollTarget) {
+          this.attachScrollListener();
+        }
+      }
+      if (!this.container || this.tracks.length === 0) return;
+      if (this.container.hidden || (this.container.classList && this.container.classList.contains('hidden')) || this.container.offsetParent === null) {
+        return;
+      }
+      this.render();
+    }
+
     attachScrollListener() {
-      if (this._scrollListenerAttached) return;
       const target = this.getScrollTarget();
-      if (target && target.addEventListener) {
+      if (this._scrollListenerAttached) {
+        if (this._attachedScrollTarget === target) return;
+        this.detachScrollListener();
+      }
+      if (target && typeof target.addEventListener === 'function') {
         target.addEventListener('scroll', this._boundOnScroll, { passive: true });
+        this._attachedScrollTarget = target;
         this._scrollListenerAttached = true;
       }
-      if (typeof window !== 'undefined' && target !== window && window.addEventListener) {
+      if (typeof window !== 'undefined' && target !== window && typeof window.addEventListener === 'function') {
         window.addEventListener('scroll', this._boundOnScroll, { passive: true });
+        this._attachedWindowScroll = true;
       }
     }
 
     detachScrollListener() {
-      const target = this.getScrollTarget();
-      if (target && target.removeEventListener) {
+      const target = this._attachedScrollTarget || this.getScrollTarget();
+      if (target && typeof target.removeEventListener === 'function') {
         target.removeEventListener('scroll', this._boundOnScroll);
       }
-      if (typeof window !== 'undefined' && target !== window && window.removeEventListener) {
+      if (typeof window !== 'undefined' && (this._attachedWindowScroll || target !== window) && typeof window.removeEventListener === 'function') {
         window.removeEventListener('scroll', this._boundOnScroll);
       }
+      this._attachedScrollTarget = null;
+      this._attachedWindowScroll = false;
       this._scrollListenerAttached = false;
+    }
+
+    attachResizeListener() {
+      if (this._resizeListenerAttached) return;
+      if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+        window.addEventListener('resize', this._boundOnResize, { passive: true });
+        this._resizeListenerAttached = true;
+      }
+    }
+
+    detachResizeListener() {
+      if (!this._resizeListenerAttached) return;
+      if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+        window.removeEventListener('resize', this._boundOnResize);
+      }
+      this._resizeListenerAttached = false;
     }
 
     attachDelegatedEvents() {
@@ -311,7 +361,7 @@
       if (!container || container._vtlDelegatedAttached || !container.addEventListener) return;
       container._vtlDelegatedAttached = true;
 
-      container.addEventListener('click', event => {
+      this._boundOnClick = event => {
         // Rating click
         const ratingBtn = event.target && event.target.closest ? event.target.closest('[data-rating-track-id]') : null;
         if (ratingBtn) {
@@ -340,6 +390,20 @@
           } else if (typeof metadataUI !== 'undefined' && metadataUI && typeof metadataUI.open === 'function') {
             const t = (typeof trackById === 'function') ? trackById(trackId) : null;
             metadataUI.open(t);
+          }
+          return;
+        }
+
+        // Annotation click
+        const annBtn = event.target && event.target.closest ? event.target.closest('[data-annotation-track-id]') : null;
+        if (annBtn) {
+          if (event.stopPropagation) event.stopPropagation();
+          const trackId = annBtn.dataset ? annBtn.dataset.annotationTrackId : annBtn.getAttribute('data-annotation-track-id');
+          if (typeof this.options.onAnnotationClick === 'function') {
+            this.options.onAnnotationClick(trackId, event);
+          } else if (typeof metadataUI !== 'undefined' && metadataUI && typeof metadataUI.open === 'function') {
+            const t = (typeof trackById === 'function') ? trackById(trackId) : null;
+            if (t) metadataUI.open(t, 'annotation');
           }
           return;
         }
@@ -426,10 +490,11 @@
             handleTrackRowActivation(trackId);
           }
         }
-      });
+      };
+      container.addEventListener('click', this._boundOnClick);
 
       // Context menu
-      container.addEventListener('contextmenu', event => {
+      this._boundOnContextMenu = event => {
         const row = event.target && event.target.closest ? event.target.closest('[data-track-id]') : null;
         if (row && (!container.contains || container.contains(row))) {
           if (event.preventDefault) event.preventDefault();
@@ -441,10 +506,11 @@
             showTrackContextMenu(event.clientX, event.clientY, trackId);
           }
         }
-      });
+      };
+      container.addEventListener('contextmenu', this._boundOnContextMenu);
 
       // Keyboard navigation
-      container.addEventListener('keydown', event => {
+      this._boundOnKeyDown = event => {
         const row = event.target && event.target.closest ? event.target.closest('[data-track-id]') : null;
         if (row && (!container.contains || container.contains(row))) {
           if (event.target !== row || (event.key !== 'Enter' && event.key !== ' ')) return;
@@ -458,7 +524,22 @@
             handleTrackRowActivation(trackId);
           }
         }
-      });
+      };
+      container.addEventListener('keydown', this._boundOnKeyDown);
+    }
+
+    detachDelegatedEvents() {
+      const container = this.container;
+      if (!container) return;
+      if (typeof container.removeEventListener === 'function') {
+        if (this._boundOnClick) container.removeEventListener('click', this._boundOnClick);
+        if (this._boundOnContextMenu) container.removeEventListener('contextmenu', this._boundOnContextMenu);
+        if (this._boundOnKeyDown) container.removeEventListener('keydown', this._boundOnKeyDown);
+      }
+      this._boundOnClick = null;
+      this._boundOnContextMenu = null;
+      this._boundOnKeyDown = null;
+      container._vtlDelegatedAttached = false;
     }
 
     render(force = false) {
@@ -565,6 +646,8 @@
 
     destroy() {
       this.detachScrollListener();
+      this.detachResizeListener();
+      this.detachDelegatedEvents();
       if (this.container) {
         this.container._virtualTrackList = null;
         this.container._vtlDelegatedAttached = false;

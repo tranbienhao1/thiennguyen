@@ -7,6 +7,193 @@
 })(typeof globalThis === 'object' ? globalThis : this, function () {
   const MUSICBRAINZ = 'https://musicbrainz.org/ws/2';
   const COVER_ART = 'https://coverartarchive.org';
+  const ITUNES_CIRCUIT_BASE_COOLDOWN_MS = 15000;
+  const ITUNES_CIRCUIT_MAX_COOLDOWN_MS = 300000;
+  const ITUNES_NEGATIVE_CACHE_TTL_MS = 600000;
+  const ITUNES_NEGATIVE_CACHE_MAX_ENTRIES = 500;
+  let _localItunesCircuitFallback = null;
+
+  function _getItunesCircuitGlobalRoot() {
+    if (typeof globalThis === 'object' && globalThis !== null) return globalThis;
+    if (typeof window === 'object' && window !== null) return window;
+    if (typeof global === 'object' && global !== null) return global;
+    if (typeof self === 'object' && self !== null) return self;
+    return null;
+  }
+
+  function _resolveCircuitNowMs(nowOrFn) {
+    if (typeof nowOrFn === 'function') {
+      const val = Number(nowOrFn());
+      return Number.isFinite(val) ? val : Date.now();
+    }
+    if (typeof nowOrFn === 'number' && Number.isFinite(nowOrFn)) {
+      return nowOrFn;
+    }
+    return Date.now();
+  }
+
+  function _normalizeItunesKeyPart(value) {
+    return String(value || '').toLowerCase().trim().replace(/\s+/g, ' ');
+  }
+
+  function getItunesCircuit() {
+    const root = _getItunesCircuitGlobalRoot();
+    let circuit = root ? root.__nocturneItunesCircuit : _localItunesCircuitFallback;
+    if (!circuit || typeof circuit !== 'object') {
+      circuit = {
+        version: 1,
+        failureStreak: 0,
+        openUntilMs: 0,
+        lastFailureAt: 0,
+        lastFailureStatus: null,
+        lastSuccessAt: 0,
+        baseCooldownMs: ITUNES_CIRCUIT_BASE_COOLDOWN_MS,
+        maxCooldownMs: ITUNES_CIRCUIT_MAX_COOLDOWN_MS,
+        negativeCacheTtlMs: ITUNES_NEGATIVE_CACHE_TTL_MS,
+        negativeCacheMaxEntries: ITUNES_NEGATIVE_CACHE_MAX_ENTRIES,
+        negativeCache: new Map()
+      };
+      if (root) {
+        root.__nocturneItunesCircuit = circuit;
+      } else {
+        _localItunesCircuitFallback = circuit;
+      }
+    }
+    if (!(circuit.negativeCache instanceof Map)) {
+      circuit.negativeCache = new Map();
+    }
+    if (typeof circuit.baseCooldownMs !== 'number' || !Number.isFinite(circuit.baseCooldownMs)) {
+      circuit.baseCooldownMs = ITUNES_CIRCUIT_BASE_COOLDOWN_MS;
+    }
+    if (typeof circuit.maxCooldownMs !== 'number' || !Number.isFinite(circuit.maxCooldownMs)) {
+      circuit.maxCooldownMs = ITUNES_CIRCUIT_MAX_COOLDOWN_MS;
+    }
+    if (typeof circuit.negativeCacheTtlMs !== 'number' || !Number.isFinite(circuit.negativeCacheTtlMs)) {
+      circuit.negativeCacheTtlMs = ITUNES_NEGATIVE_CACHE_TTL_MS;
+    }
+    if (typeof circuit.negativeCacheMaxEntries !== 'number' || !Number.isFinite(circuit.negativeCacheMaxEntries)) {
+      circuit.negativeCacheMaxEntries = ITUNES_NEGATIVE_CACHE_MAX_ENTRIES;
+    }
+    if (typeof circuit.isOpen !== 'function') {
+      circuit.isOpen = function (nowMs) {
+        const now = _resolveCircuitNowMs(nowMs);
+        return Number(circuit.openUntilMs) > now;
+      };
+    }
+    if (typeof circuit.getCooldownMs !== 'function') {
+      circuit.getCooldownMs = function (nowMs) {
+        const now = _resolveCircuitNowMs(nowMs);
+        const rem = Number(circuit.openUntilMs) - now;
+        return rem > 0 ? rem : 0;
+      };
+    }
+    if (typeof circuit.recordFailure !== 'function') {
+      circuit.recordFailure = function (statusOrReason, nowMs) {
+        const now = _resolveCircuitNowMs(nowMs);
+        const streak = (Number(circuit.failureStreak) || 0) + 1;
+        const exponent = Math.min(10, Math.max(0, streak - 1));
+        const cooldownMs = Math.min(
+          circuit.maxCooldownMs,
+          circuit.baseCooldownMs * Math.pow(2, exponent)
+        );
+        circuit.failureStreak = streak;
+        circuit.lastFailureAt = now;
+        circuit.lastFailureStatus = statusOrReason !== undefined ? statusOrReason : 'unknown';
+        circuit.openUntilMs = now + cooldownMs;
+        return {
+          failureStreak: circuit.failureStreak,
+          cooldownMs: cooldownMs,
+          openUntilMs: circuit.openUntilMs,
+          lastFailureStatus: circuit.lastFailureStatus
+        };
+      };
+    }
+    if (typeof circuit.recordSuccess !== 'function') {
+      circuit.recordSuccess = function (nowMs) {
+        const now = _resolveCircuitNowMs(nowMs);
+        circuit.failureStreak = 0;
+        circuit.openUntilMs = 0;
+        circuit.lastFailureStatus = null;
+        circuit.lastSuccessAt = now;
+      };
+    }
+    if (typeof circuit.makeNegativeKey !== 'function') {
+      circuit.makeNegativeKey = function (kind, primary, secondary) {
+        const k = String(kind || 'album').toLowerCase().trim();
+        const p = _normalizeItunesKeyPart(primary);
+        const s = _normalizeItunesKeyPart(secondary);
+        if (!p && !s) return '';
+        if (k === 'artist') return 'artist:' + p;
+        return k + ':' + p + '|' + s;
+      };
+    }
+    if (typeof circuit.hasNegativeEntry !== 'function') {
+      circuit.hasNegativeEntry = function (key, nowMs) {
+        if (!key) return false;
+        const entry = circuit.negativeCache.get(key);
+        if (!entry) return false;
+        const now = _resolveCircuitNowMs(nowMs);
+        if (Number(entry.expiresAt) > now) {
+          return true;
+        }
+        circuit.negativeCache.delete(key);
+        return false;
+      };
+    }
+    if (typeof circuit.setNegativeEntry !== 'function') {
+      circuit.setNegativeEntry = function (key, nowMs) {
+        if (!key) return;
+        const now = _resolveCircuitNowMs(nowMs);
+        if (circuit.negativeCache.has(key)) {
+          circuit.negativeCache.delete(key);
+        }
+        if (circuit.negativeCache.size >= circuit.negativeCacheMaxEntries) {
+          for (const pair of circuit.negativeCache.entries()) {
+            if (Number(pair[1] && pair[1].expiresAt) <= now) {
+              circuit.negativeCache.delete(pair[0]);
+            }
+          }
+          while (circuit.negativeCache.size >= circuit.negativeCacheMaxEntries) {
+            const oldestKey = circuit.negativeCache.keys().next().value;
+            if (oldestKey === undefined) break;
+            circuit.negativeCache.delete(oldestKey);
+          }
+        }
+        circuit.negativeCache.set(key, {
+          createdAt: now,
+          expiresAt: now + circuit.negativeCacheTtlMs
+        });
+      };
+    }
+    if (typeof circuit.clearNegativeEntry !== 'function') {
+      circuit.clearNegativeEntry = function (key) {
+        if (key) circuit.negativeCache.delete(key);
+      };
+    }
+    if (typeof circuit.reset !== 'function') {
+      circuit.reset = function () {
+        circuit.failureStreak = 0;
+        circuit.openUntilMs = 0;
+        circuit.lastFailureAt = 0;
+        circuit.lastFailureStatus = null;
+        circuit.lastSuccessAt = 0;
+        circuit.negativeCache.clear();
+      };
+    }
+    return circuit;
+  }
+
+  function isItunesCircuitOpen(nowMs) {
+    return getItunesCircuit().isOpen(nowMs);
+  }
+
+  function getItunesCircuitCooldownMs(nowMs) {
+    return getItunesCircuit().getCooldownMs(nowMs);
+  }
+
+  function resetItunesCircuit() {
+    getItunesCircuit().reset();
+  }
   const quoteLucene = value => `"${String(value || '').replace(/([+\-!(){}\[\]^"~*?:\\/]|&&|\|\|)/g, '\\$1')}"`;
   const normalizeKind = kind => ({track:'recording', song:'recording', recording:'recording', album:'release', release:'release', artist:'artist'})[kind] || '';
   const usableMetadata = value => {
@@ -49,15 +236,33 @@
     const sizePx = Number(opts.size) || 300;
     if (!cleanAlbum && !(cleanArtist && cleanTitle)) return '';
 
+    const nowMs = opts.now;
+    const skipNegativeCache = Boolean(opts.skipNegativeCache);
+    const circuit = getItunesCircuit();
+    if (circuit.isOpen(nowMs)) return '';
+
     const runQuery = async function (term, entity, limit) {
+      if (circuit.isOpen(nowMs)) return null;
       try {
         const url = 'https://itunes.apple.com/search?term=' + encodeURIComponent(term) + '&entity=' + entity + '&limit=' + limit;
         const res = await fetchFn(url, { headers: { Accept: 'application/json' } });
-        if (!res || !res.ok) return [];
+        if (!res) {
+          circuit.recordFailure('network', nowMs);
+          return null;
+        }
+        if (!res.ok) {
+          if (res.status === 403 || res.status === 429 || res.status === 503) {
+            circuit.recordFailure(res.status, nowMs);
+            return null;
+          }
+          return [];
+        }
         const data = await res.json();
+        circuit.recordSuccess(nowMs);
         return data && Array.isArray(data.results) ? data.results : [];
       } catch (_) {
-        return [];
+        circuit.recordFailure('network', nowMs);
+        return null;
       }
     };
 
@@ -65,43 +270,59 @@
       const albumNorm = normMatchText(cleanAlbum);
       const artistNorm = normMatchText(cleanArtist);
       if (cleanAlbum) {
-        const primaryTerm = cleanArtist ? (cleanAlbum + ' ' + cleanArtist) : cleanAlbum;
-        const results = await runQuery(primaryTerm, 'album', 4);
-        let bestUrl = '';
-        let bestScore = -1;
-        for (let i = 0; i < results.length; i++) {
-          const item = results[i];
-          if (!item) continue;
-          const art = upgradeItunesArtworkUrl(item.artworkUrl100 || item.artworkUrl60, sizePx);
-          if (!art) continue;
-          const itemCol = normMatchText(item.collectionName);
-          const itemArt = normMatchText(item.artistName);
-          let score = 0;
-          if (albumNorm && itemCol && (itemCol.indexOf(albumNorm) >= 0 || albumNorm.indexOf(itemCol) >= 0)) score += 3;
-          if (artistNorm && itemArt && (itemArt.indexOf(artistNorm) >= 0 || artistNorm.indexOf(itemArt) >= 0)) score += 2;
-          if (!cleanArtist && itemCol) score += 1;
-          if (score > bestScore) {
-            bestScore = score;
-            bestUrl = art;
+        const albumCacheKey = circuit.makeNegativeKey('album', cleanAlbum, cleanArtist);
+        if (skipNegativeCache || !albumCacheKey || !circuit.hasNegativeEntry(albumCacheKey, nowMs)) {
+          const primaryTerm = cleanArtist ? (cleanAlbum + ' ' + cleanArtist) : cleanAlbum;
+          const results = await runQuery(primaryTerm, 'album', 4);
+          if (results === null) return '';
+          let bestUrl = '';
+          let bestScore = -1;
+          for (let i = 0; i < results.length; i++) {
+            const item = results[i];
+            if (!item) continue;
+            const art = upgradeItunesArtworkUrl(item.artworkUrl100 || item.artworkUrl60, sizePx);
+            if (!art) continue;
+            const itemCol = normMatchText(item.collectionName);
+            const itemArt = normMatchText(item.artistName);
+            let score = 0;
+            if (albumNorm && itemCol && (itemCol.indexOf(albumNorm) >= 0 || albumNorm.indexOf(itemCol) >= 0)) score += 3;
+            if (artistNorm && itemArt && (itemArt.indexOf(artistNorm) >= 0 || artistNorm.indexOf(itemArt) >= 0)) score += 2;
+            if (!cleanArtist && itemCol) score += 1;
+            if (score > bestScore) {
+              bestScore = score;
+              bestUrl = art;
+            }
           }
+          if (bestUrl && bestScore > 0) {
+            circuit.clearNegativeEntry(albumCacheKey);
+            return bestUrl;
+          }
+          if (albumCacheKey) circuit.setNegativeEntry(albumCacheKey, nowMs);
         }
-        if (bestUrl && bestScore > 0) return bestUrl;
       }
 
-      if (cleanTitle) {
-        const songTerm = cleanArtist ? (cleanTitle + ' ' + cleanArtist) : cleanTitle;
-        const songResults = await runQuery(songTerm, 'song', 3);
-        const titleNorm = normMatchText(cleanTitle);
-        for (let i = 0; i < songResults.length; i++) {
-          const item = songResults[i];
-          if (!item) continue;
-          const art = upgradeItunesArtworkUrl(item.artworkUrl100 || item.artworkUrl60, sizePx);
-          if (!art) continue;
-          const itemTitle = normMatchText(item.trackName);
-          const itemArt = normMatchText(item.artistName);
-          const titleOk = titleNorm && itemTitle && (itemTitle.indexOf(titleNorm) >= 0 || titleNorm.indexOf(itemTitle) >= 0);
-          const artistOk = !artistNorm || (itemArt && (itemArt.indexOf(artistNorm) >= 0 || artistNorm.indexOf(itemArt) >= 0));
-          if (titleOk && artistOk) return art;
+      if (cleanTitle && !circuit.isOpen(nowMs)) {
+        const songCacheKey = circuit.makeNegativeKey('song', cleanTitle, cleanArtist);
+        if (skipNegativeCache || !songCacheKey || !circuit.hasNegativeEntry(songCacheKey, nowMs)) {
+          const songTerm = cleanArtist ? (cleanTitle + ' ' + cleanArtist) : cleanTitle;
+          const songResults = await runQuery(songTerm, 'song', 3);
+          if (songResults === null) return '';
+          const titleNorm = normMatchText(cleanTitle);
+          for (let i = 0; i < songResults.length; i++) {
+            const item = songResults[i];
+            if (!item) continue;
+            const art = upgradeItunesArtworkUrl(item.artworkUrl100 || item.artworkUrl60, sizePx);
+            if (!art) continue;
+            const itemTitle = normMatchText(item.trackName);
+            const itemArt = normMatchText(item.artistName);
+            const titleOk = titleNorm && itemTitle && (itemTitle.indexOf(titleNorm) >= 0 || titleNorm.indexOf(itemTitle) >= 0);
+            const artistOk = !artistNorm || (itemArt && (itemArt.indexOf(artistNorm) >= 0 || artistNorm.indexOf(itemArt) >= 0));
+            if (titleOk && artistOk) {
+              circuit.clearNegativeEntry(songCacheKey);
+              return art;
+            }
+          }
+          if (songCacheKey) circuit.setNegativeEntry(songCacheKey, nowMs);
         }
       }
     } catch (_) {}
@@ -115,6 +336,8 @@
     const cleanArtist = usableMetadata(artist);
     if (!cleanArtist) return '';
     const sizePx = Number(opts.size) || 300;
+    const nowMs = opts.now;
+    const skipNegativeCache = Boolean(opts.skipNegativeCache);
     const slug = encodeURIComponent(cleanArtist.replace(/\s+/g, '_'));
     const wikiHosts = ['https://vi.wikipedia.org', 'https://en.wikipedia.org'];
 
@@ -131,24 +354,46 @@
       } catch (_) {}
     }
 
+    const circuit = getItunesCircuit();
+    const artistCacheKey = circuit.makeNegativeKey('artist', cleanArtist);
+    if (circuit.isOpen(nowMs)) return '';
+    if (!skipNegativeCache && artistCacheKey && circuit.hasNegativeEntry(artistCacheKey, nowMs)) return '';
+
     try {
       const url = 'https://itunes.apple.com/search?term=' + encodeURIComponent(cleanArtist) + '&entity=album&limit=3';
       const res = await fetchFn(url, { headers: { Accept: 'application/json' } });
-      if (res && res.ok) {
-        const data = await res.json();
-        const list = data && Array.isArray(data.results) ? data.results : [];
-        const artistNorm = normMatchText(cleanArtist);
-        for (let i = 0; i < list.length; i++) {
-          const item = list[i];
-          if (!item) continue;
-          const itemArt = normMatchText(item.artistName);
-          if (artistNorm && itemArt && (itemArt.indexOf(artistNorm) >= 0 || artistNorm.indexOf(itemArt) >= 0)) {
-            const art = upgradeItunesArtworkUrl(item.artworkUrl100 || item.artworkUrl60, sizePx);
-            if (art) return art;
+      if (!res) {
+        circuit.recordFailure('network', nowMs);
+        return '';
+      }
+      if (!res.ok) {
+        if (res.status === 403 || res.status === 429 || res.status === 503) {
+          circuit.recordFailure(res.status, nowMs);
+        } else if (artistCacheKey) {
+          circuit.setNegativeEntry(artistCacheKey, nowMs);
+        }
+        return '';
+      }
+      const data = await res.json();
+      circuit.recordSuccess(nowMs);
+      const list = data && Array.isArray(data.results) ? data.results : [];
+      const artistNorm = normMatchText(cleanArtist);
+      for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        if (!item) continue;
+        const itemArt = normMatchText(item.artistName);
+        if (artistNorm && itemArt && (itemArt.indexOf(artistNorm) >= 0 || artistNorm.indexOf(itemArt) >= 0)) {
+          const art = upgradeItunesArtworkUrl(item.artworkUrl100 || item.artworkUrl60, sizePx);
+          if (art) {
+            circuit.clearNegativeEntry(artistCacheKey);
+            return art;
           }
         }
       }
-    } catch (_) {}
+      if (artistCacheKey) circuit.setNegativeEntry(artistCacheKey, nowMs);
+    } catch (_) {
+      circuit.recordFailure('network', nowMs);
+    }
     return '';
   }
 
@@ -255,5 +500,14 @@
     return {search, details, coverArt, wikipediaSummary};
   }
 
-  return {buildSearchQuery, createMetadataClient, fetchOnlineAlbumCover, fetchOnlineArtistPortrait};
+  return {
+    buildSearchQuery,
+    createMetadataClient,
+    fetchOnlineAlbumCover,
+    fetchOnlineArtistPortrait,
+    getItunesCircuit,
+    isItunesCircuitOpen,
+    getItunesCircuitCooldownMs,
+    resetItunesCircuit
+  };
 });

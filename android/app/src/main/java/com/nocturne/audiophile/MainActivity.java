@@ -850,7 +850,7 @@ public class MainActivity extends AppCompatActivity {
                 }
 
                 // Intercept offline remote CDNs so they don't block webview loading for 60-120s
-                if (host != null && (host.contains("alcdn.msauth.net") || host.contains("cdn.jsdelivr.net") || host.contains("accounts.google.com"))) {
+                if (host != null && (host.contains("alcdn.msauth.net") || host.contains("cdn.jsdelivr.net") || host.contains("unpkg.com") || host.contains("accounts.google.com"))) {
                     if (!isNetworkConnected()) {
                         Map<String, String> headers = new HashMap<>();
                         headers.put("Access-Control-Allow-Origin", "*");
@@ -9937,11 +9937,11 @@ public class MainActivity extends AppCompatActivity {
         public String getAppBuildInfoJson() {
             try {
                 android.content.pm.PackageInfo pi = mActivity.getPackageManager().getPackageInfo(mActivity.getPackageName(), 0);
-                String vName = pi != null && pi.versionName != null ? pi.versionName.replace("\"", "") : "3.9.105";
+                String vName = pi != null && pi.versionName != null ? pi.versionName.replace("\"", "") : "3.9.106";
                 String model = Build.MODEL != null ? Build.MODEL.replace("\"", "") : "Android";
                 return "{\"versionName\":\"" + vName + "\",\"sdkInt\":" + Build.VERSION.SDK_INT + ",\"model\":\"" + model + "\"}";
             } catch (Exception e) {
-                return "{\"versionName\":\"3.9.105\",\"sdkInt\":" + Build.VERSION.SDK_INT + ",\"model\":\"Android\"}";
+                return "{\"versionName\":\"3.9.106\",\"sdkInt\":" + Build.VERSION.SDK_INT + ",\"model\":\"Android\"}";
             }
         }
 

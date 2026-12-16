@@ -20,6 +20,193 @@
   const COVER_CACHE_STORE_NAME = 'covers';
   const DEFAULT_TIMEOUT_MS = 6000;
   const DEFAULT_MIN_SPACING_MS = 250;
+  const ITUNES_CIRCUIT_BASE_COOLDOWN_MS = 15000;
+  const ITUNES_CIRCUIT_MAX_COOLDOWN_MS = 300000;
+  const ITUNES_NEGATIVE_CACHE_TTL_MS = 600000;
+  const ITUNES_NEGATIVE_CACHE_MAX_ENTRIES = 500;
+  let _localItunesCircuitFallback = null;
+
+  function _getItunesCircuitGlobalRoot() {
+    if (typeof globalThis === 'object' && globalThis !== null) return globalThis;
+    if (typeof window === 'object' && window !== null) return window;
+    if (typeof global === 'object' && global !== null) return global;
+    if (typeof self === 'object' && self !== null) return self;
+    return null;
+  }
+
+  function _resolveCircuitNowMs(nowOrFn) {
+    if (typeof nowOrFn === 'function') {
+      const val = Number(nowOrFn());
+      return Number.isFinite(val) ? val : Date.now();
+    }
+    if (typeof nowOrFn === 'number' && Number.isFinite(nowOrFn)) {
+      return nowOrFn;
+    }
+    return Date.now();
+  }
+
+  function _normalizeItunesKeyPart(value) {
+    return String(value || '').toLowerCase().trim().replace(/\s+/g, ' ');
+  }
+
+  function getItunesCircuit() {
+    const root = _getItunesCircuitGlobalRoot();
+    let circuit = root ? root.__nocturneItunesCircuit : _localItunesCircuitFallback;
+    if (!circuit || typeof circuit !== 'object') {
+      circuit = {
+        version: 1,
+        failureStreak: 0,
+        openUntilMs: 0,
+        lastFailureAt: 0,
+        lastFailureStatus: null,
+        lastSuccessAt: 0,
+        baseCooldownMs: ITUNES_CIRCUIT_BASE_COOLDOWN_MS,
+        maxCooldownMs: ITUNES_CIRCUIT_MAX_COOLDOWN_MS,
+        negativeCacheTtlMs: ITUNES_NEGATIVE_CACHE_TTL_MS,
+        negativeCacheMaxEntries: ITUNES_NEGATIVE_CACHE_MAX_ENTRIES,
+        negativeCache: new Map()
+      };
+      if (root) {
+        root.__nocturneItunesCircuit = circuit;
+      } else {
+        _localItunesCircuitFallback = circuit;
+      }
+    }
+    if (!(circuit.negativeCache instanceof Map)) {
+      circuit.negativeCache = new Map();
+    }
+    if (typeof circuit.baseCooldownMs !== 'number' || !Number.isFinite(circuit.baseCooldownMs)) {
+      circuit.baseCooldownMs = ITUNES_CIRCUIT_BASE_COOLDOWN_MS;
+    }
+    if (typeof circuit.maxCooldownMs !== 'number' || !Number.isFinite(circuit.maxCooldownMs)) {
+      circuit.maxCooldownMs = ITUNES_CIRCUIT_MAX_COOLDOWN_MS;
+    }
+    if (typeof circuit.negativeCacheTtlMs !== 'number' || !Number.isFinite(circuit.negativeCacheTtlMs)) {
+      circuit.negativeCacheTtlMs = ITUNES_NEGATIVE_CACHE_TTL_MS;
+    }
+    if (typeof circuit.negativeCacheMaxEntries !== 'number' || !Number.isFinite(circuit.negativeCacheMaxEntries)) {
+      circuit.negativeCacheMaxEntries = ITUNES_NEGATIVE_CACHE_MAX_ENTRIES;
+    }
+    if (typeof circuit.isOpen !== 'function') {
+      circuit.isOpen = function (nowMs) {
+        const now = _resolveCircuitNowMs(nowMs);
+        return Number(circuit.openUntilMs) > now;
+      };
+    }
+    if (typeof circuit.getCooldownMs !== 'function') {
+      circuit.getCooldownMs = function (nowMs) {
+        const now = _resolveCircuitNowMs(nowMs);
+        const rem = Number(circuit.openUntilMs) - now;
+        return rem > 0 ? rem : 0;
+      };
+    }
+    if (typeof circuit.recordFailure !== 'function') {
+      circuit.recordFailure = function (statusOrReason, nowMs) {
+        const now = _resolveCircuitNowMs(nowMs);
+        const streak = (Number(circuit.failureStreak) || 0) + 1;
+        const exponent = Math.min(10, Math.max(0, streak - 1));
+        const cooldownMs = Math.min(
+          circuit.maxCooldownMs,
+          circuit.baseCooldownMs * Math.pow(2, exponent)
+        );
+        circuit.failureStreak = streak;
+        circuit.lastFailureAt = now;
+        circuit.lastFailureStatus = statusOrReason !== undefined ? statusOrReason : 'unknown';
+        circuit.openUntilMs = now + cooldownMs;
+        return {
+          failureStreak: circuit.failureStreak,
+          cooldownMs: cooldownMs,
+          openUntilMs: circuit.openUntilMs,
+          lastFailureStatus: circuit.lastFailureStatus
+        };
+      };
+    }
+    if (typeof circuit.recordSuccess !== 'function') {
+      circuit.recordSuccess = function (nowMs) {
+        const now = _resolveCircuitNowMs(nowMs);
+        circuit.failureStreak = 0;
+        circuit.openUntilMs = 0;
+        circuit.lastFailureStatus = null;
+        circuit.lastSuccessAt = now;
+      };
+    }
+    if (typeof circuit.makeNegativeKey !== 'function') {
+      circuit.makeNegativeKey = function (kind, primary, secondary) {
+        const k = String(kind || 'album').toLowerCase().trim();
+        const p = _normalizeItunesKeyPart(primary);
+        const s = _normalizeItunesKeyPart(secondary);
+        if (!p && !s) return '';
+        if (k === 'artist') return 'artist:' + p;
+        return k + ':' + p + '|' + s;
+      };
+    }
+    if (typeof circuit.hasNegativeEntry !== 'function') {
+      circuit.hasNegativeEntry = function (key, nowMs) {
+        if (!key) return false;
+        const entry = circuit.negativeCache.get(key);
+        if (!entry) return false;
+        const now = _resolveCircuitNowMs(nowMs);
+        if (Number(entry.expiresAt) > now) {
+          return true;
+        }
+        circuit.negativeCache.delete(key);
+        return false;
+      };
+    }
+    if (typeof circuit.setNegativeEntry !== 'function') {
+      circuit.setNegativeEntry = function (key, nowMs) {
+        if (!key) return;
+        const now = _resolveCircuitNowMs(nowMs);
+        if (circuit.negativeCache.has(key)) {
+          circuit.negativeCache.delete(key);
+        }
+        if (circuit.negativeCache.size >= circuit.negativeCacheMaxEntries) {
+          for (const pair of circuit.negativeCache.entries()) {
+            if (Number(pair[1] && pair[1].expiresAt) <= now) {
+              circuit.negativeCache.delete(pair[0]);
+            }
+          }
+          while (circuit.negativeCache.size >= circuit.negativeCacheMaxEntries) {
+            const oldestKey = circuit.negativeCache.keys().next().value;
+            if (oldestKey === undefined) break;
+            circuit.negativeCache.delete(oldestKey);
+          }
+        }
+        circuit.negativeCache.set(key, {
+          createdAt: now,
+          expiresAt: now + circuit.negativeCacheTtlMs
+        });
+      };
+    }
+    if (typeof circuit.clearNegativeEntry !== 'function') {
+      circuit.clearNegativeEntry = function (key) {
+        if (key) circuit.negativeCache.delete(key);
+      };
+    }
+    if (typeof circuit.reset !== 'function') {
+      circuit.reset = function () {
+        circuit.failureStreak = 0;
+        circuit.openUntilMs = 0;
+        circuit.lastFailureAt = 0;
+        circuit.lastFailureStatus = null;
+        circuit.lastSuccessAt = 0;
+        circuit.negativeCache.clear();
+      };
+    }
+    return circuit;
+  }
+
+  function isItunesCircuitOpen(nowMs) {
+    return getItunesCircuit().isOpen(nowMs);
+  }
+
+  function getItunesCircuitCooldownMs(nowMs) {
+    return getItunesCircuit().getCooldownMs(nowMs);
+  }
+
+  function resetItunesCircuit() {
+    getItunesCircuit().reset();
+  }
 
   // =========================================================================
   // 1. Lightweight In-Memory IndexedDB Fallback (for Node.js & non-IDB envs)
@@ -250,7 +437,7 @@
   const defaultRateLimiter = new RateLimiter(DEFAULT_MIN_SPACING_MS);
 
   async function fetchWithTimeout(url, options = {}, timeoutMs = DEFAULT_TIMEOUT_MS, fetchImpl = null) {
-    const fn = fetchImpl || (typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : null);
+    const fn = fetchImpl || (typeof globalThis !== 'undefined' && typeof globalThis.fetch === 'function' ? globalThis.fetch.bind(globalThis) : (typeof fetch === 'function' ? fetch : null));
     if (!fn) throw new Error('No fetch implementation available');
 
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -323,19 +510,58 @@
   async function fetchFromItunes(artist, album, options = {}) {
     const fetchImpl = options.fetch;
     const timeoutMs = options.timeoutMs || DEFAULT_TIMEOUT_MS;
+    const nowMs = options.now;
+    const skipNegativeCache = Boolean(options.skipNegativeCache);
     const cleanArt = cleanSearchTerm(artist);
     const cleanAlb = cleanSearchTerm(album);
     const term = [cleanArt, cleanAlb].filter(Boolean).join(' ');
     if (!term) return null;
 
-    const queryUrl = `${ITUNES_SEARCH_API}?term=${encodeURIComponent(term)}&entity=album&media=music&limit=5`;
-    const resp = await fetchWithTimeout(queryUrl, {
-      headers: { 'Accept': 'application/json' }
-    }, timeoutMs, fetchImpl);
+    const circuit = getItunesCircuit();
+    const negKey = circuit.makeNegativeKey('album', cleanAlb, cleanArt);
+    if (circuit.isOpen(nowMs)) return null;
+    if (!skipNegativeCache && negKey && circuit.hasNegativeEntry(negKey, nowMs)) return null;
 
-    if (!resp || !resp.ok) return null;
-    const data = await resp.json();
-    if (!data || !Array.isArray(data.results) || data.results.length === 0) return null;
+    const queryUrl = `${ITUNES_SEARCH_API}?term=${encodeURIComponent(term)}&entity=album&media=music&limit=5`;
+    let resp;
+    try {
+      resp = await fetchWithTimeout(queryUrl, {
+        headers: { 'Accept': 'application/json' }
+      }, timeoutMs, fetchImpl);
+    } catch (err) {
+      const msg = err && err.message ? String(err.message) : '';
+      if (/timed out/i.test(msg)) {
+        throw err;
+      }
+      circuit.recordFailure('network', nowMs);
+      return null;
+    }
+
+    if (!resp) {
+      circuit.recordFailure('network', nowMs);
+      return null;
+    }
+    if (!resp.ok) {
+      if (resp.status === 403 || resp.status === 429 || resp.status === 503) {
+        circuit.recordFailure(resp.status, nowMs);
+      } else if (negKey) {
+        circuit.setNegativeEntry(negKey, nowMs);
+      }
+      return null;
+    }
+
+    let data;
+    try {
+      data = await resp.json();
+    } catch (_) {
+      return null;
+    }
+    circuit.recordSuccess(nowMs);
+
+    if (!data || !Array.isArray(data.results) || data.results.length === 0) {
+      if (negKey) circuit.setNegativeEntry(negKey, nowMs);
+      return null;
+    }
 
     // Pick best match by album name similarity or first result
     let best = data.results[0];
@@ -347,7 +573,12 @@
       }
     }
 
-    if (!best || !best.artworkUrl100) return null;
+    if (!best || !best.artworkUrl100) {
+      if (negKey) circuit.setNegativeEntry(negKey, nowMs);
+      return null;
+    }
+
+    circuit.clearNegativeEntry(negKey);
 
     // Convert standard 100x100 to High-Res (1000x1000 or original)
     const highResUrl = best.artworkUrl100
@@ -1258,6 +1489,7 @@
 
     // Cover Art
     fetchCoverArtOnline,
+    fetchFromItunes,
     openCoverArtCache,
     getCoverArtFromCache,
     saveCoverArtToCache,
@@ -1265,6 +1497,12 @@
     cleanSearchTerm,
     bufferToDataUrl,
     RateLimiter,
+
+    // iTunes Circuit Breaker & Negative Cache
+    getItunesCircuit,
+    isItunesCircuitOpen,
+    getItunesCircuitCooldownMs,
+    resetItunesCircuit,
 
     // Settings Sync
     exportUserSettings,

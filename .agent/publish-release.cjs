@@ -80,24 +80,25 @@ async function uploadAsset(uploadUrl, token, filePath, assetName) {
 async function main() {
   const token = getGitToken();
   const repo = 'tranbienhao1/thiennguyen';
-  const tag = process.argv[2] || 'v3.9.105';
-  const name = process.argv[3] || `Nocturne ${tag} (P0 Play/Pause Matrix, AutoEQ/Crossfeed/Bit-Perfect Route Parity, Multi-Format .lrc & Embedded Lyrics, Album Art Cache-Busting & Offline Slice Prefetch)`;
+  const tag = process.argv[2] || 'v3.9.106';
+  const name = process.argv[3] || `Nocturne ${tag} (Virtualized 1,270+ Track Rendering, iTunes/Drive CORS Storm Elimination, MSAL CDN & UI Routing/Responsive Fixes)`;
   const notesFile = process.argv[4];
   const bodyText = (notesFile && fs.existsSync(notesFile))
     ? fs.readFileSync(notesFile, 'utf8')
-    : `### Nocturne ${tag} (versionCode 159) — P0 Play/Pause Matrix Across API 26–35+ & Web, EQ/AutoEQ/Crossfeed & Bit-Perfect Route Parity, Multi-Format Lyrics & Album Art Cache-Busting
+    : `### Nocturne ${tag} (versionCode 160) — Virtualized Large-Library Performance, Zero CORS/429 Fetch Storms, MSAL CDN/UI Routing & Responsive Accessibility Polish
 
-#### 1. P0 Play/Pause Matrix Across Android API 26–35+ & Web (\`MainActivity.java\`, \`NocturnePlaybackService.java\`, \`index.html\`)
-- Fixed touch/ghost-click double-toggling across \`#play-button\`, \`#room-play\`, \`#mini-play\`, and \`#fullscreen-play-btn\` with document capture ghost guard, \`attachReliableTransportTap\` ordering, \`.footer-center-controls\` \`z-index: 30\` stacking, \`touch-action: manipulation\`, and responsive mobile breakpoint sidebar collapse on resize.
-- Enforced single native \`MediaSession\` ownership on Android hosts (clearing WebView \`navigator.mediaSession\`), eliminated \`AudioFocus\` self-stealing on Bit-Perfect -> Web Audio/DSD handoffs, added \`!isActive()\` + dead-\`AudioTrack\` recovery in \`BitPerfectAudioPlayer.resume()\`, deduplicated synthetic \`downTime <= 0L\` media keys with unified \`450ms\` transport throttling, and hardened \`NocturnePlaybackService\` across API 26–30 and API 31–35+.
+#### 1. R1: Large-Library 1,270+ Track Virtualization & Coalesced Rendering (\`virtual-scroll.js\`, \`index.html\`)
+- Dynamically re-validated \`VirtualTrackList.getScrollTarget()\` across \`< 1024px\` / \`>= 1024px\` layout transitions with viewport-clamped \`getScrollState()\`, delegated \`[data-annotation-track-id]\` clicks, and \`referrerpolicy="no-referrer"\` on track cover images.
+- Guarded legacy \`querySelectorAll\` listener loops behind \`!isVirtualized\`, cleared \`_virtualTrackList\` and \`trackRowsSignature\` when switching away from \`My Songs\`, cached \`buildLibraryCollections(state.tracks)\`, moved \`Intl.Collator\` construction inside \`renderTrackRows\`, coalesced background \`scheduleTrackRender()\` updates, and prevented redundant filter DOM rebuilds in \`enrichCloudTrack()\`.
 
-#### 2. R1: AutoEQ Modal Dispatch, Crossfeed, Bit-Perfect Unity Bypass & USB/3.5mm/BT Route Settle (\`autoeq-cue.js\`, \`MainActivity.java\`, \`index.html\`)
-- Fixed AutoEQ modal Apply dispatch with Chromium 74 \`document.createEvent('Event')\` fallback and \`window.applyAutoEqProfile\` fallback.
-- Preserved volume \`0\` cleanly in \`applyBitPerfectMode\` with strict \`1.0\` unity bypass and intact \`state.crossfeedNodes.output.connect(state.context.destination)\`, updated suspended \`AudioContext\` filter/gain \`.value\` directly, throttled native seeks to \`75ms\`, bound \`STREAM_MUSIC\` volume control on API 26–30 and API 31–35+, and added \`45ms\` USB DAC settle retry in \`rebuildAudioTrackWith16BitFallback\`.
+#### 2. R2: Eliminate iTunes & \`lh3.googleusercontent.com\` CORS/403/429 Fetch Storms (\`library-tools.js\`, \`metadata-utils.js\`, \`index.html\`)
+- Skipped browser \`fetch()\` calls against \`lh3.googleusercontent.com\` in \`googleThumbnail()\` and \`fetchCloudImageCandidateDataUrl()\`, returning direct URLs for \`<img referrerpolicy="no-referrer">\` rendering.
+- Added a shared iTunes Search API circuit-breaker with exponential cooldown backoff on HTTP \`403\`/\`429\`/CORS failures, bounded-TTL negative query caching, \`onlineArtActive < 1\` concurrency cap, and active playback-loading yield in \`pumpOnlineArtQueue()\`.
 
-#### 3. R2 & M3 Verification: Multi-Format \`.lrc\`/Embedded Lyrics, Album Art Cache-Busting, Offline Prefetch & Full Regression Parity (\`lyrics-utils.js\`, \`library-utils.js\`, \`MainActivity.java\`, \`index.html\`, \`test/v3-9-105-*.test.cjs\`)
-- Extended \`parseLrc\` with UTF-8 BOM, CR-only line endings, \`[offset:+/-ms]\` timestamp shifting/sorting, and re-entrant tag parsing; added SAF/sibling \`.lrc\`/\`.lyricsfile\`/\`.txt\`, FLAC Vorbis, MP4 \`©lyr\`, and ID3v2 SYLT/USLT extraction in \`MainActivity.java\`.
-- Added synchronous \`localStorage\` flush for forced/version-busted \`syncAlbumCoversImmediate\` updates, \`invalidateCloudTrackContent\` cloud re-sync purge (preserving manual/cloud-sidecar lyrics), offline \`< 2MB\` cached slice acceptance, and bounded prefetch backoff/yield controls verified across unit tests and live Chrome CDP E2E.
+#### 3. R3 & R4: Auth/CDN, Routing, Responsive Layout & A11y Polish (\`index.html\`, \`MainActivity.java\`)
+- Replaced dead \`alcdn.msauth.net\` MSAL v2.38.3 script with live \`cdn.jsdelivr.net/npm/@azure/msal-browser@2.39.0/lib/msal-browser.min.js\`, added \`unpkg.com\` fallback + offline intercept in \`MainActivity.java\`, exposed \`window.toggleZoneModal\`, fixed \`#header-eq-btn\` single-click toggling, added dedicated \`data-view="radio"\` Live Radio panel, and unified Home/Albums count parity.
+- Fixed \`#sidebar-toggle\` visibility at \`768x1024\`, inline \`#search\` bounds at \`640x360\`, Settings modal header spacing, non-occluding bottom-right \`#update-banner\` positioning, single \`<main>\` / \`<h1>\` landmarks, and descriptive transport \`aria-label\` attributes.
+- Preserved full Old/New Android compatibility across **API 26–30** (FiiO M11S / Android 10 / strict ES2019 Chromium 74 WebView) and **API 31–35+** (Scoped Storage, \`AudioMixerAttributes\` Bit-Perfect routing, \`RECEIVER_NOT_EXPORTED\`, and Doze resilience).
 
 #### Tệp đính kèm:
 - **Nocturne-Android.apk**`;
