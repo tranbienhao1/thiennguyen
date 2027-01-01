@@ -22673,8 +22673,7 @@
         for (let i = 0; i < tracks.length; i++) {
           const tr = tracks[i];
           if (!tr || tr.source !== 'google' || !tr._needsFolderCoverRefresh) continue;
-          const parents = Array.isArray(tr.parents) ? tr.par
-ts : [];
+          const parents = Array.isArray(tr.parents) ? tr.parents : [];
           if (parents.length === 0 || parents.some(pid => checkedGoogleArtParents.has(String(pid || '').trim()))) {
             tr._needsFolderCoverRefresh = false;
           }
