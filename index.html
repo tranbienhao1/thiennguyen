@@ -4536,7 +4536,8 @@
               : null);
           if (resolved) {
             track.cover = resolved;
-            if (typeof syncAlbumCoversImmediate === 'function') {
+            if (typeof syncAlbumCove
+Immediate === 'function') {
               if (wasCoverInvalidated) syncAlbumCoversImmediate(resolved, track, { force: true });
               else syncAlbumCoversImmediate(resolved, track);
             }
@@ -4725,6 +4726,118 @@
     let audio = $('audio');
     let standbyAudio = $('preload-audio');
     const state = { tracks: [], currentId: null, selectedArtistEntry: null, isPlaybackLoading: false, albumCovers: (() => { try { const raw = typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-album-covers'); if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) return new Map(parsed); if (parsed && typeof parsed === 'object') return new Map(Object.entries(parsed)); } } catch (e) { console.warn('Could not load cached album covers:', e); } return new Map(); })(), artistPortraits: (() => { try { const raw = typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-artist-portraits'); if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) return new Map(parsed); if (parsed && typeof parsed === 'object') return new Map(Object.entries(parsed)); } } catch (e) {} return new Map(); })(), queue: [], lyricsAutoScrollSuspended: false, filter: 'all', artist: '*', album: '*', groupBy: 'none', query: '', sortAsc: true, collectionSort: 'artist', collectionAscending: true, activeView: 'home', viewScroll: {}, focusOnly: false, recentMode: 'played', favoritesOnly: false, favoritesTier: 'all', trackRatings: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('nocturne-track-ratings') || '{}')) || {}, trackAnnotations: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('nocturne-track-annotations') || '{}')) || {}, trackScope: null, currentCollectionEntry: null, playbackContext: null, shuffle: false, repeat: 0, autoplay: true, queueTrackIds: [], expandedVersions: new Set(), sleepTimer: null, sleepFadeTimer: null, sleepFadeInterval: null, sleepCountdownInterval: null, sleepOriginalVolume: null, sleepOriginalGain: null, sleepDeadline: 0, sleepAtTrackEnd: false, lastSessionSaveTime: 0, pendingResumePosition: null, favorites: new Set(), recentHistory: [], historyRestoreGeneration: 0, historyClearedAt: 0, objectUrls: new Set(), googleToken: null, googleExpiresAt: 0, msal: null, msAccount: null, microsoftAccessToken: null, dsdOutputRate: 44100, dsdOutputDepth: 16, crossfadeSeconds: 0, crossfadeUntil: 0, crossfadeSecondsBeforeOff: 0, crossfadeCurve: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-crossfade-curve')) || 'equal-power', context: null, analyser: null, sourceNode: null, filters: [], preamp: null, directGain: null, directAnalyser: null, limiter: null, preLimiterAnalyser: null, limiterMode: 'transparent', roomAcousticProfile: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-room-acoustics-profile')) || 'bypass', roomAcousticWet: (typeof localStorage !== 'undefined' && Number(localStorage.getItem('nocturne-room-acoustics-wet'))) || 0.2, roomAcousticNodes: null, subBassPunchProfile: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-sub-bass-punch')) || 'off', subBassPunchIntensity: (typeof localStorage !== 'undefined' && parseFloat(localStorage.getItem('nocturne-sub-bass-intensity'))) || 1.0, subBassPunchNodes: null, tubeEmulationProfile: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-tube-emulation')) || 'off', tubeEmulationNodes: null, dsdUltrasonicFilter: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-dsd-ultrasonic-filter')) || 'bypass', dsdUltrasonicNodes: null, subBassPhaseProfile: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-sub-bass-phase')) || 'bypass', activeAnalyser: null, panner: null, stereoBalance: 0, crossfeed: 0, crossfeedLast: 0.3, crossfeedPreset: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-crossfeed-preset')) || 'bauer', crossfeedNodes: null, toneBass: 0, toneTreble: 0, toneNodes: null, bands: [], bandSerial: 0, preloadTrackId: null, preloadReadyUrl: null, preloadBusyId: null, preloadGeneration: 0, preloadDsdSliceTrackId: null, preloadDsdSliceWorker: null, playGeneration: 0, autoCrossfadeGeneration: 0, lyrics: [], lyricIndex: -1, errorSkipCount: 0, dsdWorker: null, dsdUrl: null, dsdBlob: null, dsdTrackId: null, db: null, isSeeking: false, roonRadio: true, replayGainEnabled: false, replayGainMode: 'track', replayGainPreamp: 0, replayGainMultiplier: 1, currentReplayGainResult: null, loudnessStandard: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-loudness-standard')) || 'audiophile-album', loudnessAutoGuard: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-loudness-guard')) !== 'false', waveformPeaks: null, waveformTrackId: null, waveformDecoding: false, ambientMasterGain: null, ambientRainGain: null, ambientCampfireGain: null, ambientRainEnabled: false, ambientRainVolume: 40, ambientCampfireEnabled: false, ambientCampfireVolume: 30, ambientRainLfo: null, ambientNodes: null, ambientBuffers: null, activeZoneId: 'zone_dsp', zones: (typeof library !== 'undefined' && library && typeof library.createZoneModel === 'function') ? library.createZoneModel() : [{ id: 'zone_dsp', name: 'Phòng nghe Audiophile (PWA DSP)', isBitPerfect: false }, { id: 'zone_direct', name: 'Ngõ ra Trực tiếp (Bit-Perfect Direct)', isBitPerfect: true }], roonWs: null, roonWsStatus: 'disconnected', roonCoreEndpoint: '', roonZones: [], activeFocus: 'all', isFullscreen: false, autoEqProfile: 'none', phaseInvert: false, activeSmartPlaylist: null, activeSmartPlaylistKey: null, visualizerTheme: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-visualizer-theme')) || 'cyber', visualizerMode: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-visualizer-mode')) || 'spectrum', visualizerStrobeEnabled: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-visualizer-strobe')) !== 'false', stageAuraPreset: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-stage-aura-preset')) || 'club-laser', waveformHoverFraction: null, fullscreenWaveformHoverFraction: null, ambientStageMode: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-ambient-stage-mode')) || 'reactive', leftAnalyser: null, rightAnalyser: null, lyricsOffset: 0, fullscreenViewMode: 'art', fullscreenStageMode: 'radar', thermalBallistics: null, prevVisualizerBins: null, bpmEnergyHistory: [], trackBpmInfo: null, contextualPreset: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-contextual-preset')) || 'auto', contextualRecommendation: null, networkProfile: null, networkSpeedSamples: [], lookaheadPipelineReport: null, miniHudHoverFraction: null, vuGravityState: null, fiioDapMode: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-fiio-dap-mode') !== null) ? (localStorage.getItem('nocturne-fiio-dap-mode') === 'true') : (typeof window !== 'undefined' && Boolean(window.isNativeAndroid || window.NocturneNative)), bitPerfectEnabled: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-bitperfect-enabled') === 'true') || false, isNativeBitPerfectPlaying: false, isNativeBitPerfectPaused: false, androidAudioDeviceName: '', zeroAllocScratchpad: (typeof library !== 'undefined' && library && typeof library.createZeroAllocFrameScratchpad === 'function') ? library.createZeroAllocFrameScratchpad(128) : null, lyricsPreloadLifecycle: (typeof library !== 'undefined' && library && typeof library.createPreloadLifecycleController === 'function') ? library.createPreloadLifecycleController({ delayMs: 3000 }) : null };
+
+    const crossTabCacheSync = (typeof library.createCrossTabCacheSync === 'function')
+      ? library.createCrossTabCacheSync({ channelName: 'nocturne-cache-sync-v1', schemaVersion: 1 })
+      : null;
+    let crossTabLastAlbumCacheSignature = '';
+    function publishCrossTabCacheEvent(kind, payload) {
+      if (!crossTabCacheSync || typeof crossTabCacheSync.publish !== 'function') return false;
+      try { return crossTabCacheSync.publish(kind, payload || {}); } catch (_) { return false; }
+    }
+    function parsePersistedAlbumCovers(raw) {
+      const next = new Map();
+      if (!raw) return next;
+      try {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          for (let i = 0; i < parsed.length; i++) {
+            const pair = parsed[i];
+            if (Array.isArray(pair) && pair.length >= 2 && pair[0] && typeof pair[1] === 'string' && pair[1] && pair[1] !== '♫') next.set(String(pair[0]), pair[1]);
+          }
+        } else if (parsed && typeof parsed === 'object') {
+          Object.keys(parsed).forEach(key => {
+            if (key && typeof parsed[key] === 'string' && parsed[key] && parsed[key] !== '♫') next.set(String(key), parsed[key]);
+          });
+        }
+      } catch (_) {}
+      return next;
+    }
+    function refreshAlbumCoversFromSharedCache() {
+      if (typeof localStorage === 'undefined' || !state.albumCovers) return false;
+      let raw = '';
+      try { raw = localStorage.getItem('nocturne-album-covers') || ''; } catch (_) { return false; }
+      const signature = String(raw.length) + ':' + raw.slice(0, 96) + ':' + raw.slice(-96);
+      if (signature === crossTabLastAlbumCacheSignature) return false;
+      crossTabLastAlbumCacheSignature = signature;
+      const persisted = parsePersistedAlbumCovers(raw);
+      state.albumCovers.forEach((value, key) => {
+        if (typeof value === 'string' && value.indexOf('blob:') === 0 && !persisted.has(key)) persisted.set(key, value);
+      });
+      state.albumCovers = persisted;
+      if (typeof library.instantPropagateCovers === 'function') {
+        try { library.instantPropagateCovers(state.tracks, state.albumCovers); } catch (_) {}
+      }
+      if (typeof scheduleTrackRender === 'function') scheduleTrackRender();
+      if (state.currentId && typeof displayTrack === 'function') {
+        try { displayTrack(trackById(state.currentId)); } catch (_) {}
+      }
+      return true;
+    }
+    function applyRemoteFirstSliceChange(payload, cached) {
+      const data = payload && typeof payload === 'object' ? payload : {};
+      const keys = Array.isArray(data.keys) ? data.keys.map(String) : (data.key ? [String(data.key)] : []);
+      if (!keys.length || !Array.isArray(state.tracks)) return;
+      const keySet = new Set(keys);
+      for (let i = 0; i < state.tracks.length; i++) {
+        const track = state.tracks[i];
+        if (!track) continue;
+        let trackKey = '';
+        try { trackKey = library.historyTrackKey(track); } catch (_) {}
+        if (trackKey && keySet.has(String(trackKey))) {
+          track.firstSliceCached = Boolean(cached);
+          track.firstSliceCacheChecking = false;
+          if (!cached) track._loadedFromSliceCache = false;
+        }
+      }
+      const current = state.currentId ? trackById(state.currentId) : null;
+      if (current && keySet.has(String(library.historyTrackKey(current)))) {
+        if (typeof renderRoomSignal === 'function') renderRoomSignal(current);
+        if (typeof scheduleTrackRender === 'function') scheduleTrackRender();
+      }
+    }
+    function applyRemoteLyricsInvalidation(payload) {
+      const data = payload && typeof payload === 'object' ? payload : {};
+      const ids = new Set((Array.isArray(data.trackIds) ? data.trackIds : (data.trackId ? [data.trackId] : [])).map(String));
+      const keys = new Set((Array.isArray(data.keys) ? data.keys : (data.key ? [data.key] : [])).map(String));
+      if (!ids.size && !keys.size) return;
+      for (let i = 0; i < state.tracks.length; i++) {
+        const track = state.tracks[i];
+        if (!track) continue;
+        let trackKey = '';
+        try { trackKey = library.historyTrackKey(track); } catch (_) {}
+        if (ids.has(String(track.id)) || (trackKey && keys.has(String(trackKey))) || (track.cloudId && ids.has(String(track.cloudId)))) {
+          track.lyricsText = '';
+          track.lyricsSource = '';
+          track.lyricsVaultEntry = null;
+          if (track.id === state.currentId && typeof renderLyrics === 'function') renderLyrics('', null);
+        }
+      }
+      if (typeof scheduleTrackRender === 'function') scheduleTrackRender();
+    }
+    if (crossTabCacheSync && typeof crossTabCacheSync.subscribe === 'function') {
+      crossTabCacheSync.subscribe(message => {
+        if (!message || !message.kind) return;
+        if (message.kind === 'album_covers_updated') {
+          refreshAlbumCoversFromSharedCache();
+        } else if (message.kind === 'first_slice_updated') {
+          applyRemoteFirstSliceChange(message.payload, true);
+        } else if (message.kind === 'first_slice_invalidated') {
+          applyRemoteFirstSliceChange(message.payload, false);
+        } else if (message.kind === 'lyrics_invalidated') {
+          applyRemoteLyricsInvalidation(message.payload);
+        } else if (message.kind === 'idb_reconnected') {
+          if (typeof state !== 'undefined' && state && state._startupCatalogRestorePending !== true && typeof restoreCloudCatalog === 'function') {
+            Promise.resolve(restoreCloudCatalog()).catch(() => {});
+          }
+        }
+      });
+    }
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('storage', event => {
+        if (event && event.key === 'nocturne-album-covers') refreshAlbumCoversFromSharedCache();
+      });
+    }
 
     function resetBitPerfectModeBadge() {
       if (typeof $ !== 'function') return;
@@ -5701,6 +5814,16 @@
     } catch (_) {}
 
     let albumCoversSaveTimer = null;
+    function publishAlbumCoversCacheMutation() {
+      if (typeof localStorage === 'undefined') return;
+      try {
+        const raw = localStorage.getItem('nocturne-album-covers') || '';
+        const signature = String(raw.length) + ':' + raw.slice(0, 96) + ':' + raw.slice(-96);
+        if (signature === crossTabLastAlbumCacheSignature) return;
+        crossTabLastAlbumCacheSignature = signature;
+        if (typeof publishCrossTabCacheEvent === 'function') publishCrossTabCacheEvent('album_covers_updated', { byteLength: raw.length });
+      } catch (_) {}
+    }
     function saveAlbumCoversCache() {
       const immediate = arguments.length > 0 && arguments[0] === true;
       const writeNow = function () {
@@ -5725,11 +5848,13 @@
           serializable.reverse();
           try {
             localStorage.setItem('nocturne-album-covers', JSON.stringify(serializable));
+            publishAlbumCoversCacheMutation();
           } catch (quotaErr) {
             let cap = Math.floor(serializable.length / 2);
             while (cap >= 10) {
               try {
                 localStorage.setItem('nocturne-album-covers', JSON.stringify(serializable.slice(serializable.length - cap)));
+                publishAlbumCoversCacheMutation();
                 return;
               } catch (_) {
                 cap = Math.floor(cap / 2);
@@ -7398,6 +7523,10 @@
         [prevLyricsFp, vaultKeyFromEntry, track.id, track.cloudId].forEach(k => {
           if (k && idbKeys.indexOf(k) === -1) idbKeys.push(k);
         });
+        if (typeof publishCrossTabCacheEvent === 'function') publishCrossTabCacheEvent('lyrics_invalidated', {
+          trackIds: track.id ? [String(track.id)] : [],
+          keys: idbKeys.slice(0, 16)
+        });
         if (idbKeys.length) {
           if (typeof idbDelete === 'function') {
             for (let ki = 0; ki < idbKeys.length; ki++) {
@@ -8513,13 +8642,16 @@
               try { if (typeof db.close === 'function') db.close(); } catch (_) {}
               if (state.db === db) state.db = null;
               activeMainDbPromise = null;
+              if (typeof publishCrossTabCacheEvent === 'function') publishCrossTabCacheEvent('idb_connection_state', { state: 'closed', reason: 'versionchange', database: 'nocturne-player' });
             };
             db.onclose = () => {
               if (state.db === db) state.db = null;
               activeMainDbPromise = null;
+              if (typeof publishCrossTabCacheEvent === 'function') publishCrossTabCacheEvent('idb_connection_state', { state: 'closed', reason: 'close', database: 'nocturne-player' });
             };
           }
           state.db = db;
+          if (typeof publishCrossTabCacheEvent === 'function') publishCrossTabCacheEvent('idb_reconnected', { state: 'open', database: 'nocturne-player', version: db && db.version ? db.version : CLOUD_CATALOG_VERSION });
           resolve(state.db);
         };
         request.onerror = () => { activeMainDbPromise = null; reject(request.error); };
@@ -8829,6 +8961,7 @@
         const tk = library.historyTrackKey(tr);
         if (tk && evictedSet.has(tk)) tr.firstSliceCached = false;
       }
+      if (typeof publishCrossTabCacheEvent === 'function') publishCrossTabCacheEvent('first_slice_invalidated', { keys: evictedKeys.slice(0, 128) });
     }
     function evictOldestFirstSlicesForQuota(pinnedKeys, fraction) {
       return new Promise(resolve => {
@@ -8938,6 +9071,7 @@
       const onCached = () => {
         pruneSliceCache();
         track.firstSliceCached = true;
+        if (typeof publishCrossTabCacheEvent === 'function') publishCrossTabCacheEvent('first_slice_updated', { key, trackId: track && track.id ? String(track.id) : '', cached: true });
         if (track.id === state.currentId) {
           if (typeof renderRoomSignal === 'function') renderRoomSignal(track);
           if (typeof scheduleTrackRender === 'function') scheduleTrackRender();
@@ -8989,13 +9123,19 @@
       if (track) track.firstSliceCached = false;
       if (!key) return Promise.resolve(false);
       try {
-        return sliceCacheRequest(sliceCacheTransaction('readwrite').delete(key)).then(() => true).catch(() => false);
+        return sliceCacheRequest(sliceCacheTransaction('readwrite').delete(key)).then(() => {
+          if (typeof publishCrossTabCacheEvent === 'function') publishCrossTabCacheEvent('first_slice_invalidated', { key, trackId: track && track.id ? String(track.id) : '' });
+          return true;
+        }).catch(() => false);
       } catch (error) {
         if (typeof openDatabase === 'function') {
           try {
             return openDatabase().then(db => {
               if (!db || !db.objectStoreNames || !db.objectStoreNames.contains(FIRST_SLICE_CACHE_STORE)) return false;
-              return sliceCacheRequest(db.transaction(FIRST_SLICE_CACHE_STORE, 'readwrite').objectStore(FIRST_SLICE_CACHE_STORE).delete(key)).then(() => true).catch(() => false);
+              return sliceCacheRequest(db.transaction(FIRST_SLICE_CACHE_STORE, 'readwrite').objectStore(FIRST_SLICE_CACHE_STORE).delete(key)).then(() => {
+                if (typeof publishCrossTabCacheEvent === 'function') publishCrossTabCacheEvent('first_slice_invalidated', { key, trackId: track && track.id ? String(track.id) : '' });
+                return true;
+              }).catch(() => false);
             }).catch(() => false);
           } catch (_) {}
         }
@@ -10732,7 +10872,8 @@
         if (hasSubdir && (tRel === targetSubpath || tRel.endsWith('/' + targetSubpath) || tRelBase === targetSubpathBase || tRelBase.endsWith('/' + targetSubpathBase))) return true;
         if (targetFilename && tFileName === targetFilename) return true;
         if (targetBase && tBase === targetBase) return true;
-        if (!isMultiFileCue && (tBase === cueBase || (cueBaseClean && tBase === cueBaseClean))) return true;
+        if 
+isMultiFileCue && (tBase === cueBase || (cueBaseClean && tBase === cueBaseClean))) return true;
         return Boolean(t.file && matchesCueName(t.file));
       }) || null;
     }
@@ -16511,7 +16652,8 @@
                 tx.onerror = () => resolve();
                 tx.onabort = () => resolve();
               } catch (_) { resolve(); }
-            });
+          
+});
           } catch (_) {}
         };
 
@@ -21868,8 +22010,82 @@
       }).catch(error => { googleScriptPromise = null; throw error; });
       return googleScriptPromise;
     }
+    // Production web builds use the Cloudflare Worker OAuth broker. The Worker URL is
+    // filled after deployment and keeps the Google client secret out of this static app.
+    const GOOGLE_AUTH_WORKER_URL = '';
     const DEFAULT_GOOGLE_CLIENT_ID = '1082697841525-k8m18a2j6ovd2mfrkvd7j9a0o2i1b08g.apps.googleusercontent.com';
     const GOOGLE_AUTH_FALLBACK_URL = 'https://developers.google.com/oauthplayground/#step1&scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.readonly';
+
+    function getGoogleWorkerSession() {
+      try { return String(localStorage.getItem('nocturne-google-worker-session') || '').trim(); } catch (_) { return ''; }
+    }
+    function clearGoogleWorkerSession() {
+      try { localStorage.removeItem('nocturne-google-worker-session'); } catch (_) {}
+    }
+    async function logoutGoogleWorkerSession() {
+      if (typeof GOOGLE_AUTH_WORKER_URL === 'undefined' || !GOOGLE_AUTH_WORKER_URL) { clearGoogleWorkerSession(); return; }
+      const session = getGoogleWorkerSession();
+      if (session) {
+        await fetch(`${GOOGLE_AUTH_WORKER_URL.replace(/\/$/, '')}/auth/logout`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${session}` },
+          cache: 'no-store'
+        }).catch(() => {});
+      }
+      clearGoogleWorkerSession();
+    }
+    async function requestGoogleWorkerToken(forceRefresh = false) {
+      if (!GOOGLE_AUTH_WORKER_URL) throw new Error('Google OAuth Worker chưa được cấu hình.');
+      const session = getGoogleWorkerSession();
+      if (!session) throw new Error('Chưa có phiên Google OAuth. Nhấn Đăng nhập Google để kết nối.');
+      const response = await fetch(`${GOOGLE_AUTH_WORKER_URL.replace(/\/$/, '')}/auth/token`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session}`, Accept: 'application/json' },
+        cache: 'no-store'
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload.access_token) {
+        if (response.status === 401) clearGoogleWorkerSession();
+        throw new Error(payload.error_description || payload.error || 'Không thể gia hạn phiên Google Drive.');
+      }
+      state.googleToken = payload.access_token;
+      state.googleExpiresAt = Date.now() + (Number(payload.expires_in) || 3600) * 1000;
+      state.googleLastRefreshAt = Date.now();
+      try {
+        localStorage.setItem('nocturne-google-token', state.googleToken);
+        localStorage.setItem('nocturne-google-token-expires', String(state.googleExpiresAt));
+      } catch (_) {}
+      if (googleOAuthRefreshScheduler) googleOAuthRefreshScheduler.scheduleRefresh(state.googleExpiresAt);
+      return state.googleToken;
+    }
+    function startGoogleWorkerLogin() {
+      if (!GOOGLE_AUTH_WORKER_URL) return Promise.reject(new Error('Google OAuth Worker chưa được cấu hình.'));
+      const workerUrl = GOOGLE_AUTH_WORKER_URL.replace(/\/$/, '');
+      const workerOrigin = new URL(workerUrl).origin;
+      const origin = location.origin;
+      return new Promise((resolve, reject) => {
+        const popup = window.open(`${workerUrl}/auth/login?origin=${encodeURIComponent(origin)}`, 'nocturne-google-oauth', 'popup,width=520,height=720');
+        if (!popup) { reject(new Error('Không mở được cửa sổ Google OAuth. Hãy cho phép popup cho website này.')); return; }
+        let settled = false;
+        const cleanup = () => {
+          window.removeEventListener('message', onMessage);
+          clearInterval(closePoll);
+          clearTimeout(timeout);
+        };
+        const finish = (fn, value) => { if (settled) return; settled = true; cleanup(); fn(value); };
+        const onMessage = event => {
+          if (event.origin !== workerOrigin || !event.data || event.data.source !== 'nocturne-google-oauth') return;
+          if (!event.data.ok || !event.data.session) return finish(reject, new Error(event.data.error || 'Google OAuth bị từ chối.'));
+          try { localStorage.setItem('nocturne-google-worker-session', event.data.session); } catch (_) {}
+          finish(resolve, event.data.session);
+        };
+        const closePoll = setInterval(() => {
+          if (popup.closed) finish(reject, new Error('Cửa sổ Google OAuth đã đóng trước khi hoàn tất.'));
+        }, 400);
+        const timeout = setTimeout(() => finish(reject, new Error('Google OAuth quá thời gian chờ.')), 180000);
+        window.addEventListener('message', onMessage);
+      });
+    }
 
     function openExternalAuth(url) {
       /* window.NocturneNative?.openAuthInBrowser */ if (window.NocturneNative && window.NocturneNative.openAuthInBrowser) {
@@ -22052,6 +22268,7 @@
       : null;
     let googleTokenRefreshPromise = null;
     function requestGoogleToken({clientId = '', prompt = '', timeoutMs = 120000} = {}) {
+      if (typeof GOOGLE_AUTH_WORKER_URL !== 'undefined' && GOOGLE_AUTH_WORKER_URL && getGoogleWorkerSession()) return requestGoogleWorkerToken(Boolean(prompt));
       if (!window.isSecureContext) throw new Error('Google OAuth chỉ hoạt động trên HTTPS hoặc localhost. Hãy mở website bằng địa chỉ HTTPS; không dùng file:// hoặc địa chỉ IP không bảo mật.');
       const savedConfig = library.parseCloudConfig(localStorage.getItem('nocturne-google'));
       const effectiveClientId = clientId || savedConfig.clientId || DEFAULT_GOOGLE_CLIENT_ID;
@@ -22105,6 +22322,10 @@
       if (googleTokenRefreshPromise) {
         return googleTokenRefreshPromise;
       }
+      if (typeof GOOGLE_AUTH_WORKER_URL !== 'undefined' && GOOGLE_AUTH_WORKER_URL && getGoogleWorkerSession()) {
+        googleTokenRefreshPromise = requestGoogleWorkerToken(Boolean(forceRefresh)).finally(() => { googleTokenRefreshPromise = null; });
+        return googleTokenRefreshPromise;
+      }
       if (googleOAuthRefreshScheduler && (window.google && window.google.accounts && window.google.accounts.oauth2) && window.isSecureContext) {
         googleTokenRefreshPromise = (async () => {
           try {
@@ -22120,6 +22341,14 @@
       throw new Error('Phiên Google Drive đã hết hạn. Nhấn “Tiếp tục với Google” để kết nối lại.');
     }
     async function connectGoogle(overrideClientId, authPrompt = '') {
+      if (typeof GOOGLE_AUTH_WORKER_URL !== 'undefined' && GOOGLE_AUTH_WORKER_URL) {
+        if (overrideClientId === '__worker_reauth__') clearGoogleWorkerSession();
+        if (!getGoogleWorkerSession()) await startGoogleWorkerLogin();
+        await requestGoogleWorkerToken();
+        await loadGoogleFiles();
+        cloudStatus('google', 'Đã đồng bộ Google Drive', 'text-emerald-300');
+        return state.googleToken;
+      }
       const savedConfig = library.parseCloudConfig(localStorage.getItem('nocturne-google'));
       const inputVal = safeVal($('google-client-id')).trim();
       const clientId = overrideClientId || inputVal || savedConfig.clientId || DEFAULT_GOOGLE_CLIENT_ID;
@@ -22151,6 +22380,10 @@
       }
     }
     async function switchGoogleAccount() {
+      if (typeof GOOGLE_AUTH_WORKER_URL !== 'undefined' && GOOGLE_AUTH_WORKER_URL) {
+        await logoutGoogleWorkerSession();
+        return connectGoogle('__worker_reauth__', 'select_account');
+      }
       const savedConfig = library.parseCloudConfig(localStorage.getItem('nocturne-google'));
       const clientId = safeVal($('google-client-id')).trim() || savedConfig.clientId || DEFAULT_GOOGLE_CLIENT_ID;
       await connectGoogle(clientId, 'select_account');
@@ -22442,7 +22675,8 @@
         for (let i = 0; i < tracks.length; i++) {
           const tr = tracks[i];
           if (!tr || tr.source !== 'google' || !tr._needsFolderCoverRefresh) continue;
-          const parents = Array.isArray(tr.parents) ? tr.parents : [];
+          const parents = Array.isArray(tr.parents) ? tr.par
+ts : [];
           if (parents.length === 0 || parents.some(pid => checkedGoogleArtParents.has(String(pid || '').trim()))) {
             tr._needsFolderCoverRefresh = false;
           }
@@ -26808,6 +27042,7 @@
       const prevLabel = btn ? btn.textContent : '';
       if (btn) { btn.disabled = true; btn.textContent = 'Đang ngắt Google Drive…'; }
       try {
+        await logoutGoogleWorkerSession();
         await openDatabase().catch(() => {});
         const res = await disconnectCloudSource('google');
         toast(`Đã ngắt kết nối Google Drive (${res.removedCount} bài đã xóa khỏi bộ đệm).`);
@@ -28883,7 +29118,8 @@
             while (cap > 250) {
               try {
                 localStorage.setItem('nocturne-fiio-catalog', JSON.stringify(leanList.slice(0, cap)));
-                console.warn('FiiO catalog trimmed to ' + cap + ' tracks to fit localStorage quota.');
+             
+ console.warn('FiiO catalog trimmed to ' + cap + ' tracks to fit localStorage quota.');
                 return;
               } catch (_) {
                 cap = Math.floor(cap * 0.75);
@@ -34817,6 +35053,17 @@
         $('google-state').textContent = googleConfig.clientId ? 'Client ID riêng · sẵn sàng' : 'Sẵn sàng kết nối';
         $('cloud-status').textContent = 'Google Drive · sẵn sàng';
       }
+      if (GOOGLE_AUTH_WORKER_URL && getGoogleWorkerSession()) {
+        $('google-state').textContent = 'Google OAuth · đã xác thực';
+        $('cloud-status').textContent = 'Google Drive · đang khôi phục phiên';
+        requestGoogleWorkerToken().then(() => loadGoogleFiles()).then(() => {
+          $('cloud-status').textContent = 'Google Drive · sẵn sàng';
+        }).catch(error => {
+          clearGoogleWorkerSession();
+          console.info('Google Worker session restore skipped:', error && error.message ? error.message : error);
+          $('cloud-status').textContent = 'Google Drive · cần đăng nhập lại';
+        });
+      }
       if (msFastTokenExpired && !state.msAccount) {
         $('microsoft-state').textContent = 'Access Token đã hết hạn · cần kết nối lại';
         if (!googleFastTokenExpired) $('cloud-status').textContent = 'OneDrive · token hết hạn';
@@ -34884,7 +35131,8 @@
     try {
       const savedLbToken = localStorage.getItem('nocturne-listenbrainz-token');
       if (savedLbToken) {
-        if ($('listenbrainz-token')) $('listenbrainz-token').value = savedLbToken;
+        if ($('listenbrainz-token')) $('listenbrainz-token').valu
+= savedLbToken;
         if ($('listenbrainz-state')) {
           $('listenbrainz-state').textContent = 'Đã kích hoạt';
           $('listenbrainz-state').className = 'text-[10px] text-emerald-400';
@@ -37362,3 +37610,4 @@
 <div id="long-track-resume-pill" class="hidden fixed bottom-24 right-5 z-50 flex items-center gap-2 rounded-full border border-violet-400/40 bg-zinc-950/90 px-3.5 py-2 text-xs text-violet-100 shadow-xl backdrop-blur-md"><button id="long-track-resume-action" type="button" class="font-medium hover:text-violet-300 transition">⏩ Tiếp tục</button><button id="long-track-resume-dismiss" type="button" class="text-zinc-400 hover:text-white transition" aria-label="Đóng">✕</button></div>
 </body>
 </html>
+

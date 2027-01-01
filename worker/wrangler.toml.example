@@ -1,0 +1,14 @@
+name = "nocturne-google-auth"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+workers_dev = true
+
+[vars]
+PUBLIC_ORIGIN = "https://tranbienhao1.github.io"
+ALLOWED_ORIGINS = "https://tranbienhao1.github.io"
+GOOGLE_REDIRECT_PATH = "/auth/callback"
+
+[[kv_namespaces]]
+binding = "OAUTH_KV"
+id = "REPLACE_WITH_PRODUCTION_KV_NAMESPACE_ID"
+
