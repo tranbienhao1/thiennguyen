@@ -15,7 +15,7 @@ const mainJava = fs.readFileSync(
   'utf8'
 );
 
-const DEFAULT_E2E_PATH = 'C:\\Users\\thien\\.gemini\\antigravity\\brain\\7f662af1-69d0-48ce-a25e-4f41c5fcd848\\scratch\\live-chrome-play-pause-test.cjs';
+const DEFAULT_E2E_PATH = path.join(ROOT, 'scripts', 'live-chrome-play-pause-test.cjs');
 const E2E_PATH = process.env.NOCTURNE_E2E_PATH || DEFAULT_E2E_PATH;
 
 function extractBetween(src, startMarker, endMarker) {
@@ -720,3 +720,4 @@ describe('v3.9.99 R3: Chrome CDP E2E Verification & Render-Crash Rehydration / G
     assert.equal(cueTiming.duration, 6.0);
   });
 });
+
