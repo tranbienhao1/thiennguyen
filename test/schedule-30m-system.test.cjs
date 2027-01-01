@@ -72,6 +72,8 @@ describe('Antigravity 30-Minute Schedule & Tail-Chaining System', () => {
     assert.match(yml, /cron: '\*\/30 \* \* \* \*'/);
     assert.match(yml, /workflow_dispatch:/);
     assert.match(yml, /contents: write/);
+    assert.match(yml, /group: antigravity-30m-tailchain/);
+    assert.match(yml, /cancel-in-progress: false/);
     assert.match(yml, /scripts\/antigravity_30m_loop\.js/);
     assert.match(yml, /chore\(antigravity\): 30m heartbeat diagnostics & queue update \[skip ci\]/);
   });
@@ -243,3 +245,4 @@ describe('Antigravity 30-Minute Schedule & Tail-Chaining System', () => {
     assert.equal(validateBinaryAudioHeaderBounds(dffBuf.slice(0, 10)).truncated, true);
   });
 });
+
