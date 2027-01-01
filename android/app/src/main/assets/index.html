@@ -4536,8 +4536,7 @@
               : null);
           if (resolved) {
             track.cover = resolved;
-            if (typeof syncAlbumCove
-Immediate === 'function') {
+            if (typeof syncAlbumCoversImmediate === 'function') {
               if (wasCoverInvalidated) syncAlbumCoversImmediate(resolved, track, { force: true });
               else syncAlbumCoversImmediate(resolved, track);
             }
