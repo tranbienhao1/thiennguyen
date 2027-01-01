@@ -10,7 +10,7 @@ const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const ASSETS_DIR = path.join(ROOT, 'android', 'app', 'src', 'main', 'assets');
-const DEFAULT_E2E_PATH = 'C:\\Users\\thien\\.gemini\\antigravity\\brain\\7f662af1-69d0-48ce-a25e-4f41c5fcd848\\scratch\\live-chrome-play-pause-test.cjs';
+const DEFAULT_E2E_PATH = path.join(ROOT, 'scripts', 'live-chrome-play-pause-test.cjs');
 const E2E_PATH = process.env.NOCTURNE_E2E_PATH || DEFAULT_E2E_PATH;
 
 const htmlBuf = fs.readFileSync(path.join(ROOT, 'index.html'));
@@ -169,3 +169,4 @@ describe('v3.9.104 R3 & R4 — ES2019 Compat, Android API 26–35+ Parity, Chrom
     }
   });
 });
+
