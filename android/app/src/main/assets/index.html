@@ -10871,8 +10871,7 @@
         if (hasSubdir && (tRel === targetSubpath || tRel.endsWith('/' + targetSubpath) || tRelBase === targetSubpathBase || tRelBase.endsWith('/' + targetSubpathBase))) return true;
         if (targetFilename && tFileName === targetFilename) return true;
         if (targetBase && tBase === targetBase) return true;
-        if 
-isMultiFileCue && (tBase === cueBase || (cueBaseClean && tBase === cueBaseClean))) return true;
+        if (!isMultiFileCue && (tBase === cueBase || (cueBaseClean && tBase === cueBaseClean))) return true;
         return Boolean(t.file && matchesCueName(t.file));
       }) || null;
     }
