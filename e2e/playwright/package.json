@@ -1,0 +1,11 @@
+{
+  "name": "nocturne-public-playwright-e2e",
+  "private": true,
+  "scripts": {
+    "test": "playwright test -c playwright.config.cjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.51.1"
+  }
+}
+
