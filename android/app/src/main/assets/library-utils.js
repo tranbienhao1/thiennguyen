@@ -19905,6 +19905,7 @@
     const targetBytes = new Uint8Array(msg.targetBytes);
     const maxIterations = Math.max(1, Math.floor(Number(msg.maxIterations) || 10000000));
     const batchSize = Math.max(1, Math.floor(Number(msg.batchSize) || 1024));
+    const stride = Math.max(1, Math.floor(Number(msg.stride) || 1));
     const reportProgress = Boolean(msg.reportProgress);
     const startedAt = Date.now();
 
@@ -19926,6 +19927,15 @@
         const q = Math.floor(rem / 10);
         buf[idx] = 48 + (rem - q * 10);
         rem = q;
+      }
+    }
+
+    function writeNonceValue(nextNonce) {
+      nonce = Math.max(0, Math.floor(Number(nextNonce) || 0));
+      const digits = String(nonce);
+      digitCount = digits.length;
+      for (let idx = 0; idx < digitCount; idx++) {
+        buf[pLen + idx] = digits.charCodeAt(idx);
       }
     }
 
@@ -19957,15 +19967,19 @@
           });
           return;
         }
-        let pos = pLen + digitCount - 1;
-        if (buf[pos] < 57) {
-          buf[pos]++;
+        if (stride === 1) {
+          let pos = pLen + digitCount - 1;
+          if (buf[pos] < 57) {
+            buf[pos]++;
+          } else {
+            while (pos >= pLen && buf[pos] === 57) { buf[pos] = 48; pos--; }
+            if (pos >= pLen) buf[pos]++;
+            else { buf[pLen] = 49; buf[pLen + digitCount] = 48; digitCount++; }
+          }
+          nonce++;
         } else {
-          while (pos >= pLen && buf[pos] === 57) { buf[pos] = 48; pos--; }
-          if (pos >= pLen) buf[pos]++;
-          else { buf[pLen] = 49; buf[pLen + digitCount] = 48; digitCount++; }
+          writeNonceValue(nonce + stride);
         }
-        nonce++;
       }
 
       batchIndex++;
@@ -20010,10 +20024,12 @@
     const activeWorkers = new Set();
     const telemetry = {
       workerRuns: 0,
+      parallelRuns: 0,
       fallbackRuns: 0,
       terminatedRuns: 0,
       revokedBlobUrls: 0,
-      lastMode: 'idle'
+      lastMode: 'idle',
+      lastWorkerCount: 0
     };
 
     function resolveWorkerEnv(callOpts) {
@@ -20078,7 +20094,20 @@
       };
     }
 
-    async function solve(prefix, targetHex, callOptions = {}) {
+    function resolveParallelWorkerCount(opts, maxIterations) {
+      const raw = opts && opts.workerCount !== undefined ? opts.workerCount : 1;
+      let requested = Number(raw);
+      if (raw === 'auto') {
+        const hardware = typeof navigator === 'object' && navigator && Number.isFinite(Number(navigator.hardwareConcurrency))
+          ? Number(navigator.hardwareConcurrency)
+          : 1;
+        requested = Math.min(4, Math.max(1, Math.floor(hardware)));
+      }
+      if (!Number.isFinite(requested) || requested < 1) return 1;
+      return Math.min(4, Math.max(1, Math.floor(requested)), Math.max(1, Math.floor(Number(maxIterations) || 1)));
+    }
+
+    async function solveSingle(prefix, targetHex, callOptions = {}) {
       let rawChallengeObj = null;
       let extraCallOpts = callOptions;
       if (
@@ -20100,10 +20129,22 @@
         maxIterations,
         batchSize,
         signal,
-        nowFn
+        nowFn,
+        _powWorkerIndex,
+        _powWorkerCount
       } = rawChallengeObj
         ? resolvePowArgs(rawChallengeObj, mergedOpts)
         : resolvePowArgs(prefix, targetHex, mergedOpts);
+
+      const workerIndex = Number.isFinite(Number(mergedOpts._powWorkerIndex)) ? Math.max(0, Math.floor(Number(mergedOpts._powWorkerIndex))) : 0;
+      const workerCount = Number.isFinite(Number(mergedOpts._powWorkerCount)) ? Math.max(1, Math.floor(Number(mergedOpts._powWorkerCount))) : 1;
+      const partitionedIterations = workerCount > 1
+        ? Math.floor(maxIterations / workerCount) + (workerIndex < (maxIterations % workerCount) ? 1 : 0)
+        : maxIterations;
+      if (partitionedIterations <= 0) {
+        throw new Error('LRCLIB PoW worker partition has no iterations');
+      }
+      const progressMaxIterations = partitionedIterations;
 
       const rawTargetHex = bytes32ToHexLower(targetBytes);
 
@@ -20203,7 +20244,7 @@
                 ? Math.round(Number(data.hashRateHps))
                 : (elapsedMs > 0 ? Math.round((iterCount * 1000) / elapsedMs) : Math.round(iterCount * 1000));
               const batchIndex = Math.max(1, Math.floor(Number(data.batchIndex) || 1));
-              const progressRatio = maxIterations > 0 ? Math.min(1, iterCount / maxIterations) : 0;
+              const progressRatio = progressMaxIterations > 0 ? Math.min(1, iterCount / progressMaxIterations) : 0;
               try {
                 onProgress({
                   iterations: iterCount,
@@ -20211,7 +20252,7 @@
                   elapsedMs,
                   hashRateHps,
                   batchIndex,
-                  maxIterations,
+                  maxIterations: progressMaxIterations,
                   progressRatio,
                   mode: 'worker'
                 });
@@ -20299,9 +20340,10 @@
             prefix: resolvedPrefix,
             separator,
             targetBytes: Array.from(targetBytes),
-            startNonce,
-            maxIterations,
+            startNonce: startNonce + workerIndex,
+            maxIterations: partitionedIterations,
             batchSize: workerBatchSize,
+            stride: workerCount,
             reportProgress: Boolean(onProgress)
           });
         } catch (_) {
@@ -20313,6 +20355,88 @@
           }
         }
       });
+    }
+
+    async function solve(prefix, targetHex, callOptions = {}) {
+      let rawChallengeObj = null;
+      let extraCallOpts = callOptions;
+      if (
+        prefix &&
+        typeof prefix === 'object' &&
+        !Array.isArray(prefix) &&
+        typeof prefix.prefix === 'string' &&
+        (targetHex === undefined || (typeof targetHex === 'object' && targetHex !== null && !ArrayBuffer.isView(targetHex)))
+      ) {
+        rawChallengeObj = prefix;
+        extraCallOpts = targetHex && typeof targetHex === 'object' ? targetHex : {};
+      }
+      const mergedOpts = { ...baseOpts, ...(extraCallOpts && typeof extraCallOpts === 'object' ? extraCallOpts : {}) };
+      const probe = rawChallengeObj
+        ? resolvePowArgs(rawChallengeObj, mergedOpts)
+        : resolvePowArgs(prefix, targetHex, mergedOpts);
+      const workerCount = resolveParallelWorkerCount(mergedOpts, probe.maxIterations);
+      if (workerCount <= 1 || !isWorkerSupported(mergedOpts)) {
+        return solveSingle(prefix, targetHex, callOptions);
+      }
+
+      const onProgress = typeof mergedOpts.onProgress === 'function' ? mergedOpts.onProgress : null;
+      const latest = Array.from({ length: workerCount }, () => null);
+      const wrappedProgress = workerIndex => snapshot => {
+        latest[workerIndex] = snapshot;
+        if (!onProgress) return;
+        let iterations = 0;
+        let hashRateHps = 0;
+        let elapsedMs = 0;
+        let batchIndex = 0;
+        let nonce = snapshot.nonce;
+        for (let i = 0; i < latest.length; i++) {
+          const item = latest[i];
+          if (!item) continue;
+          iterations += Math.max(0, Math.floor(Number(item.iterations) || 0));
+          hashRateHps += Math.max(0, Math.floor(Number(item.hashRateHps) || 0));
+          elapsedMs = Math.max(elapsedMs, Number(item.elapsedMs) || 0);
+          batchIndex = Math.max(batchIndex, Math.floor(Number(item.batchIndex) || 0));
+          nonce = item.nonce;
+        }
+        onProgress({
+          ...snapshot,
+          iterations,
+          nonce,
+          elapsedMs,
+          hashRateHps,
+          batchIndex,
+          maxIterations: probe.maxIterations,
+          progressRatio: probe.maxIterations > 0 ? Math.min(1, iterations / probe.maxIterations) : 0,
+          mode: 'worker-parallel',
+          workerCount
+        });
+      };
+
+      const jobs = [];
+      for (let workerIndex = 0; workerIndex < workerCount; workerIndex++) {
+        const workerOpts = {
+          ...mergedOpts,
+          _powWorkerIndex: workerIndex,
+          _powWorkerCount: workerCount,
+          onProgress: onProgress ? wrappedProgress(workerIndex) : undefined
+        };
+        jobs.push(rawChallengeObj
+          ? solveSingle(rawChallengeObj, workerOpts)
+          : solveSingle(prefix, targetHex, workerOpts));
+      }
+
+      try {
+        const solved = await Promise.any(jobs);
+        terminateAll('parallel_pow_solved');
+        telemetry.parallelRuns++;
+        telemetry.lastMode = 'worker-parallel';
+        telemetry.lastWorkerCount = workerCount;
+        return { ...solved, mode: 'worker-parallel', parallel: true, workerCount };
+      } catch (error) {
+        terminateAll('parallel_pow_failed');
+        if (error && Array.isArray(error.errors) && error.errors.length) throw error.errors[0];
+        throw error;
+      }
     }
 
     const runnerFn = function lrclibPowWorkerRunner(prefix, targetHex, callOptions) {
@@ -20476,6 +20600,7 @@
           Worker: opts.Worker,
           Blob: opts.Blob,
           URL: opts.URL,
+          workerCount: opts.workerCount,
           nowFn
         });
 
