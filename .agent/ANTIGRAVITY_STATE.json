@@ -1,15 +1,16 @@
 {
   "repo": "https://github.com/tranbienhao1/thiennguyen",
   "cadenceMinutes": 30,
-  "cycleCount": 199,
-  "lastPhase": "OPTIMIZE",
-  "lastRunIso": "2027-01-02T13:16:52.000Z",
+  "cycleCount": 200,
+  "lastPhase": "BUG_HUNT",
+  "lastRunIso": "2027-01-02T13:31:46.000Z",
   "diagnostics": {
     "syntaxErrors": [],
     "warnings": [],
     "upg14DrivePlayback": "blocked_expired_storage_state",
     "bug15ConvolverPlayback": "verified_clickless_crossfade_unit_and_public_ui",
-    "opt16WarmWorker": "verified_sequential_reuse_idle_eviction_abort_cleanup"
+    "opt16WarmWorker": "verified_sequential_reuse_idle_eviction_abort_cleanup",
+    "bug17NegativeOffset": "verified_lrc_order_and_single_offset_export"
   },
   "androidRelease": {
     "versionName": "2.1.3",
@@ -21,11 +22,6 @@
     "updatedAt": "2026-11-20T02:14:00Z"
   },
   "pendingQueue": [
-    {
-      "id": "BUG-17",
-      "phase": "BUG_HUNT",
-      "title": "Kiểm tra xử lý bù trừ thẻ [offset: +/-ms] âm lớn khiến dòng lời đầu tiên chạm mốc 0ms bị dồn chồng trong bộ xuất LRC của Lyric Editor V2"
-    },
     {
       "id": "UPG-17",
       "phase": "UPGRADE",
@@ -534,7 +530,15 @@
       "verifiedThreeTier": false,
       "summary": "Thêm warm pool tùy chọn cho createLrclibPowWorkerRunner và bật trong Lyric Editor V2. Worker được tái sử dụng giữa các lần đóng góp tuần tự, tự hủy sau thời gian nhàn rỗi ngắn và hủy tức thì khi abort/dispose, trong khi chế độ mặc định và fallback cũ được giữ nguyên. Thêm test hành vi reuse, idle eviction, abort và cleanup. PR #27 merged tại 9dadf1b080017f5265f72c00938f3c9bcf25f2fa. Bộ kiểm thử public reload được gia cố trong PR #28, merged tại 6f8a59c2e65519cec0000f24895c88d6ff654f3b. Full npm test 2275/2275, Pages run #53301321484 success, Playwright public 14/14 desktop/mobile với retries=0, không có console/page/HTTP/request lỗi.",
       "verificationBlocker": "Kiểm thử phát toàn bộ file Google Drive vẫn bị BLOCKED vì storage state .auth/drive.json chứa token hết hạn và Google yêu cầu đăng nhập lại trong phiên được hỗ trợ."
+    },
+    {
+      "id": "BUG-17",
+      "phase": "BUG_HUNT",
+      "title": "Kiểm tra xử lý bù trừ thẻ [offset: +/-ms] âm lớn khiến dòng lời đầu tiên chạm mốc 0ms bị dồn chồng trong bộ xuất LRC của Lyric Editor V2",
+      "completedAt": "2027-01-02T13:31:46.000Z",
+      "verifiedThreeTier": false,
+      "summary": "Sửa parseLrc để các dòng bị kẹp bởi offset âm lớn giữ thứ tự với khoảng cách tối thiểu 10ms ở độ phân giải centisecond của LRC, và sửa serializeLrc không xuất lại offset đã áp dụng để tránh cộng hai lần. Đồng bộ web/Android, thêm regression test BUG-17. PR #30 merged tại 48a36aa25ea0755b736289973bf92e082ed1b4f1. Full npm test 2277/2277. Pages run #53303617688 success. Public Playwright smoke 14/14 desktop/mobile, không có console/page/HTTP/request lỗi sau khi gia cố strict reload test trong PR #31 merged tại b0eff7c0ef3521efc00c7f2395776aab932b71a7.",
+      "verificationBlocker": "Kiểm thử phát toàn bộ file Google Drive vẫn bị BLOCKED vì storage state .auth/drive.json chứa token hết hạn và Google yêu cầu đăng nhập lại trong phiên được hỗ trợ."
     }
   ]
-}
-
+}\n
