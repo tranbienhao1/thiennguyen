@@ -30150,8 +30150,78 @@
       };
     }
 
-    convolverNode.normalize = false;
-    convolverNode.buffer = audioBuffer;
+    // BUG-15: replacing the buffer on a live ConvolverNode can create a hard
+    // discontinuity in the wet path.  Keep the old convolver alive briefly and
+    // crossfade its wet gain into a parallel node when the wrapper has enough
+    // graph information to do so.  The fallback preserves the old behavior for
+    // bare nodes and minimal test/native contexts without GainNode factories.
+    let crossfaded = false;
+    const crossfadeMs = 120;
+    if (
+      isWrapperState && !recreatedNode && existingBuffer &&
+      typeof activeContext.createConvolver === 'function' &&
+      typeof activeContext.createGain === 'function' &&
+      convolverState.input && convolverState.output && convolverState.wetGain
+    ) {
+      let nextConvolver = null;
+      let nextWetGain = null;
+      try {
+        nextConvolver = activeContext.createConvolver();
+        nextWetGain = activeContext.createGain();
+        nextConvolver.normalize = false;
+        nextConvolver.buffer = audioBuffer;
+        convolverState.input.connect(nextConvolver);
+        nextConvolver.connect(nextWetGain);
+        nextWetGain.connect(convolverState.output);
+
+        const now = Number.isFinite(Number(activeContext.currentTime))
+          ? Number(activeContext.currentTime)
+          : 0;
+        const wetTarget = calculateAcousticWetDry(spec.id, convolverState.wet).wetGain;
+        const oldWetParam = convolverState.wetGain.gain;
+        const newWetParam = nextWetGain.gain;
+        if (newWetParam && typeof newWetParam.setValueAtTime === 'function') {
+          newWetParam.setValueAtTime(0, now);
+        } else if (newWetParam) {
+          newWetParam.value = 0;
+        }
+        if (newWetParam && typeof newWetParam.setTargetAtTime === 'function') {
+          newWetParam.setTargetAtTime(wetTarget, now, 0.015);
+        } else if (newWetParam && typeof newWetParam.setValueAtTime === 'function') {
+          newWetParam.setValueAtTime(wetTarget, now);
+        } else if (newWetParam) {
+          newWetParam.value = wetTarget;
+        }
+        if (oldWetParam && typeof oldWetParam.setTargetAtTime === 'function') {
+          oldWetParam.setTargetAtTime(0, now, 0.015);
+        } else if (oldWetParam && typeof oldWetParam.setValueAtTime === 'function') {
+          oldWetParam.setValueAtTime(0, now);
+        } else if (oldWetParam) {
+          oldWetParam.value = 0;
+        }
+
+        const oldConvolver = convolverNode;
+        const oldWetGain = convolverState.wetGain;
+        const cleanup = () => {
+          try { if (oldConvolver && typeof oldConvolver.disconnect === 'function') oldConvolver.disconnect(); } catch (_) {}
+          try { if (oldWetGain && typeof oldWetGain.disconnect === 'function') oldWetGain.disconnect(); } catch (_) {}
+        };
+        if (typeof setTimeout === 'function') {
+          const timer = setTimeout(cleanup, crossfadeMs);
+          if (timer && typeof timer.unref === 'function') timer.unref();
+        }
+        convolverState.convolver = nextConvolver;
+        convolverState.wetGain = nextWetGain;
+        crossfaded = true;
+      } catch (_) {
+        try { if (nextConvolver && typeof nextConvolver.disconnect === 'function') nextConvolver.disconnect(); } catch (_) {}
+        try { if (nextWetGain && typeof nextWetGain.disconnect === 'function') nextWetGain.disconnect(); } catch (_) {}
+      }
+    }
+    if (!crossfaded) {
+      convolverNode.normalize = false;
+      convolverNode.buffer = audioBuffer;
+    }
 
     if (isWrapperState) {
       convolverState.activeProfile = spec.id;
@@ -30180,6 +30250,8 @@
       length: irData.length,
       durationSec: irData.durationSec,
       rt60Sec: irData.rt60Sec,
+      crossfaded,
+      crossfadeMs: crossfaded ? crossfadeMs : 0,
       audioBuffer,
       irData
     };
