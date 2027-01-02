@@ -54,7 +54,10 @@ describe('v3.9.106 R2 — Zero lh3.googleusercontent.com CORS Fetch Storms, refe
     const gtEnd = html.indexOf('async function cloudImageDataUrl(', gtStart);
     assert.ok(gtStart !== -1 && gtEnd > gtStart, 'googleThumbnail block must exist');
     const gtSrc = html.slice(gtStart, gtEnd);
-    const fcSrc = extractFn(html, 'async function fetchCloudImageCandidateDataUrl(imageUrl, fallbackAuthUrl, getAuthToken)');
+    const fcStart = html.indexOf('async function fetchCloudImageCandidateDataUrl(imageUrl, fallbackAuthUrl, getAuthToken)');
+    const fcEnd = html.indexOf('function applyDiscoveredCloudFolderCover(', fcStart);
+    assert.ok(fcStart !== -1 && fcEnd > fcStart, 'fetchCloudImageCandidateDataUrl block must exist');
+    const fcSrc = html.slice(fcStart, fcEnd);
 
     const fetchedUrls = [];
     const lh3Url = 'https://lh3.googleusercontent.com/drive-storage/AJQWtBN_test_thumb=s220';
@@ -85,22 +88,22 @@ describe('v3.9.106 R2 — Zero lh3.googleusercontent.com CORS Fetch Storms, refe
       sandbox
     );
 
-    // 1. googleThumbnail with pre-populated lh3.googleusercontent.com thumbnailUrl -> 0 fetch calls
+    // 1. googleThumbnail with pre-populated lh3.googleusercontent.com thumbnailUrl -> no unsafe URL
     const resDirect = await sandbox.googleThumbnail({ source: 'google', remoteId: 'g-lh3', thumbnailUrl: lh3Url });
-    assert.equal(resDirect, lh3Url, 'Browser mode must return lh3.googleusercontent.com URL directly for <img>');
-    assert.equal(fetchedUrls.length, 0, 'Must perform ZERO fetch() calls when thumbnailUrl is already lh3.googleusercontent.com');
+    assert.equal(resDirect, null, 'Browser mode must drop lh3.googleusercontent.com URLs to prevent Chrome ORB');
+    assert.equal(fetchedUrls.length, 0, 'Must perform ZERO fetch() calls when thumbnailUrl is already blocked browser content');
 
-    // 2. googleThumbnail resolving Drive API fields=thumbnailLink -> only 1 Drive API metadata fetch, 0 lh3 fetches
+    // 2. googleThumbnail resolving Drive API fields=thumbnailLink -> only 1 Drive API metadata fetch
     const resResolved = await sandbox.googleThumbnail({ source: 'google', remoteId: 'g-lh3-2' });
-    assert.equal(resResolved, lh3Url);
+    assert.equal(resResolved, null);
     assert.equal(fetchedUrls.length, 1);
     assert.ok(fetchedUrls[0].includes('googleapis.com/drive/v3/files/'));
     assert.equal(fetchedUrls.some(u => u.includes('googleusercontent.com')), false);
 
-    // 3. fetchCloudImageCandidateDataUrl skips lh3.googleusercontent.com fetch and returns URL directly when no fallbackAuthUrl
+    // 3. fetchCloudImageCandidateDataUrl skips lh3.googleusercontent.com fetch when no fallback exists
     fetchedUrls.length = 0;
     const candNoFallback = await sandbox.fetchCloudImageCandidateDataUrl(lh3Url, null, null);
-    assert.equal(candNoFallback, lh3Url);
+    assert.equal(candNoFallback, null);
     assert.equal(fetchedUrls.length, 0, 'fetchCloudImageCandidateDataUrl must not fetch lh3.googleusercontent.com in browser mode');
 
     // 4. fetchCloudImageCandidateDataUrl uses fallbackAuthUrl when provided without touching lh3.googleusercontent.com
@@ -286,3 +289,4 @@ describe('v3.9.106 R2 — Zero lh3.googleusercontent.com CORS Fetch Storms, refe
     resolvers.shift()();
   });
 });
+
