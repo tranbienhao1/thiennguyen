@@ -52,7 +52,19 @@ test.describe('public web real-browser smoke', () => {
   });
 
   test('search accepts special characters, clears, and survives a real reload', async ({ page, evidence }) => {
+    // Both scripts are loaded by the real page. Wait for their real responses
+    // before reloading so an in-flight third-party request is never mistaken
+    // for an application failure caused by the test's own navigation timing.
+    const gisResponsePromise = page.waitForResponse(response =>
+      response.url().includes('accounts.google.com/gsi/client')
+    );
+    const tailwindResponsePromise = page.waitForResponse(response =>
+      response.url().includes('cdn.tailwindcss.com/3.4.17')
+    );
     await page.goto('./?e2e=search', { waitUntil: 'domcontentloaded' });
+    const [gisResponse, tailwindResponse] = await Promise.all([gisResponsePromise, tailwindResponsePromise]);
+    expect(gisResponse.ok(), 'Google Identity Services must load before the reload check').toBeTruthy();
+    expect(tailwindResponse.ok(), 'Tailwind fallback must load before the reload check').toBeTruthy();
     const search = page.locator('#search:visible, #search-mobile:visible').first();
     await assertUsable(search, 'library search');
     const query = '<jazz & vocal> "night"';
@@ -150,3 +162,4 @@ test.describe('public web real-browser smoke', () => {
     expect(evidence.pageErrors, 'offline pageerror').toEqual([]);
   });
 });
+
