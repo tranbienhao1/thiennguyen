@@ -18,3 +18,5 @@ alwaysApply: true
 
 3. **Cổng Kiểm Chứng 3 Tầng Trước Mọi Commit:**
    - Không bao giờ commit code chưa qua kiểm tra `node --check` (0 lỗi cú pháp) và kiểm thử logic điều kiện biên bằng Node.js. Nếu lỗi không thể khắc phục sau 2 lần thử, tự động `git checkout -- .` để bảo vệ nhánh chính.
+   - Sau mỗi chu kỳ nâng cấp phải chạy `e2e/playwright` trên bản public bằng Chrome thật. Bộ E2E phải kiểm tra cả desktop và mobile, toàn bộ danh mục Google Drive, mọi hàng virtualized sau khi mở nhóm phiên bản, playback từng file khi có token thật, `console.error`, `pageerror`, request failed và HTTP `>=400` không được cho qua. Thiếu token hoặc phiên xác thực phải ghi `BLOCKED`, không được báo xanh.
+
