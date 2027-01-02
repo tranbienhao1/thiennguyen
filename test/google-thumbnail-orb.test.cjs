@@ -14,7 +14,7 @@ test('Google Drive thumbnails never fall back to raw googleusercontent URLs in b
   assert.match(app, /if \(isBrowserEnv && isGoogleUserContent\) return null;/);
   assert.match(app, /if \(!resp\) \{[\s\S]*?return null;[\s\S]*?\}/);
   assert.match(app, /typeof parsed\[key\] === 'string'[\s\S]*?!isBrowserExternalCoverUrl\(parsed\[key\]\)/);
-  assert.match(app, /if \(isBrowserExternalCoverUrl\(entry\.cover\)\) entry\.cover = null;/);
+  assert.match(app, /(?:typeof isBrowserExternalCoverUrl === 'function' && )?isBrowserExternalCoverUrl\(entry\.cover\)\) entry\.cover = null;/);
 });
 
 test('all browser entry points contain the ORB thumbnail guard', () => {
@@ -24,3 +24,4 @@ test('all browser entry points contain the ORB thumbnail guard', () => {
     assert.match(content, /if \(isBrowserEnv && isGoogleUserContent\) return null;/, file);
   }
 });
+
