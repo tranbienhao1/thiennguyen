@@ -22011,7 +22011,7 @@
     // Production web builds use the Cloudflare Worker OAuth broker. The Worker URL is
     // filled after deployment and keeps the Google client secret out of this static app.
     const GOOGLE_AUTH_WORKER_URL = '';
-    const DEFAULT_GOOGLE_CLIENT_ID = '1082697841525-k8m18a2j6ovd2mfrkvd7j9a0o2i1b08g.apps.googleusercontent.com';
+    const DEFAULT_GOOGLE_CLIENT_ID = '993191292321-j6eqj1ksqoj558s0k3153ik5fvjpectk.apps.googleusercontent.com';
     const GOOGLE_AUTH_FALLBACK_URL = 'https://developers.google.com/oauthplayground/#step1&scopes=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fdrive.readonly';
 
     function getGoogleWorkerSession() {
@@ -26674,7 +26674,7 @@
       if (isDsdFormat(track.format)) { await fetchCloudFile(track, url, {headers:{Authorization:`Bearer ${token}`}}, 'OneDrive'); return track.file; }
       await fetchCloudTrack(track, url, {headers:{Authorization:`Bearer ${token}`}}, 'OneDrive');
     }
-    function settingsError(error) { console.error(error); const target = $('settings-error'); target.textContent = error.message || String(error); target.classList.remove('hidden'); }
+    function settingsError(error) { const target = $('settings-error'); target.textContent = error.message || String(error); target.classList.remove('hidden'); }
     function isSettingsOpen() {
       const m = $('settings-modal');
       return Boolean(m && (m.open || m.hasAttribute('open')));
