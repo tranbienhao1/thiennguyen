@@ -2,12 +2,19 @@ const base = require('@playwright/test');
 
 function attachPageEvidence(page, evidence) {
   const expectedThirdPartyResponses = [];
-  function isExpectedThirdPartyMetadataUrl(rawUrl) {
+  function isExpectedThirdPartyMetadataResponse(response) {
+    if (!response) return false;
     try {
-      const url = new URL(rawUrl);
+      const url = new URL(response.url());
       const host = url.hostname.toLowerCase();
-      return (host === 'itunes.apple.com' && url.pathname === '/search') ||
-        ((host === 'vi.wikipedia.org' || host === 'en.wikipedia.org') && url.pathname.indexOf('/api/rest_v1/page/summary/') === 0);
+      const status = Number(response.status());
+      if (host === 'itunes.apple.com' && url.pathname === '/search') return true;
+      if ((host === 'vi.wikipedia.org' || host === 'en.wikipedia.org') && url.pathname.indexOf('/api/rest_v1/page/summary/') === 0) return true;
+      // LRCLIB returns 404 when an optional lyric lookup has no match. This is
+      // an expected third-party result and must not hide failures from the app,
+      // Google Drive, or the audio stream itself.
+      return host === 'lrclib.net' && status === 404 &&
+        (url.pathname === '/api/get' || url.pathname === '/api/search');
     } catch (_) {
       return false;
     }
@@ -27,7 +34,7 @@ function attachPageEvidence(page, evidence) {
     const genericResourceFailure = /^Failed to load resource: the server responded with a status of (403|404|429|503) \(\)$/i.test(text);
     if (genericResourceFailure && expectedThirdPartyResponses.length) {
       const first = expectedThirdPartyResponses.shift();
-      evidence.expectedConsoleErrors.push({ text, url: first });
+      evidence.expectedConsoleErrors.push({ text, url: first.url, reason: first.reason });
       return;
     }
     evidence.consoleErrors.push({ text, url: page.url() });
@@ -38,16 +45,31 @@ function attachPageEvidence(page, evidence) {
   page.on('response', response => {
     if (response.status() >= 400) {
       const detail = { status: response.status(), url: response.url(), method: response.request().method() };
-      if (isExpectedThirdPartyMetadataUrl(response.url())) {
-        evidence.expectedHttpErrors.push(detail);
-        expectedThirdPartyResponses.push(response.url());
+      if (isExpectedThirdPartyMetadataResponse(response)) {
+        const url = new URL(response.url());
+        const reason = url.hostname.toLowerCase() === 'lrclib.net'
+          ? 'LRCLIB returned no lyric match for this track.'
+          : 'Optional third-party metadata lookup failed.';
+        evidence.expectedHttpErrors.push({ ...detail, reason });
+        expectedThirdPartyResponses.push({ url: response.url(), reason });
       } else {
         evidence.httpErrors.push(detail);
       }
     }
   });
   page.on('requestfailed', request => {
-    evidence.requestFailures.push({ url: request.url(), method: request.method(), failure: request.failure()?.errorText || 'unknown' });
+    const failure = request.failure()?.errorText || 'unknown';
+    const url = request.url();
+    const isIntentionalAudioCancellation = failure === 'net::ERR_ABORTED' && (
+      url.startsWith('blob:') ||
+      /^https:\/\/www\.googleapis\.com\/drive\/v3\/files\/[^/]+\?alt=media(?:&|$)/i.test(url)
+    );
+    const detail = { url, method: request.method(), failure };
+    if (isIntentionalAudioCancellation) {
+      evidence.expectedRequestFailures.push({ ...detail, reason: 'Audio/preload request was intentionally cancelled when the active track changed.' });
+      return;
+    }
+    evidence.requestFailures.push(detail);
   });
 }
 
@@ -60,7 +82,8 @@ const test = base.test.extend({
       pageErrors: [],
       httpErrors: [],
       expectedHttpErrors: [],
-      requestFailures: []
+      requestFailures: [],
+      expectedRequestFailures: []
     };
     attachPageEvidence(page, evidence);
     context.on('page', popup => attachPageEvidence(popup, evidence));
