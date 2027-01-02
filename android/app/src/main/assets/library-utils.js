@@ -4313,6 +4313,28 @@
 
   // ── Universal Audiophile Audio Seeker & Media Session CUE Sync ──
 
+  function resolveCuePlaybackWindow(track, elementDuration) {
+    const isCue = Boolean(track && track.cueStart !== undefined && track.cueStart !== null);
+    if (!isCue) {
+      const rawDur = Number(elementDuration) || 0;
+      const declaredDur = Number(track && track.duration) > 0 ? Number(track.duration) : rawDur;
+      const duration = Math.max(0, declaredDur);
+      return { isCue: false, cueStart: 0, cueEnd: duration, duration };
+    }
+
+    const cueStart = Math.max(0, Number(track.cueStart) || 0);
+    const rawDur = Number(elementDuration) || 0;
+    const declaredDur = Number(track.duration) > 0
+      ? Number(track.duration)
+      : Math.max(0, rawDur - cueStart);
+    const explicitCueEnd = Number(track.cueEnd);
+    const hasExplicitCueEnd = Number.isFinite(explicitCueEnd) && explicitCueEnd > cueStart;
+    const cueWindowDur = hasExplicitCueEnd ? explicitCueEnd - cueStart : Infinity;
+    const duration = Math.max(0, Math.min(Math.max(0, declaredDur), cueWindowDur));
+    const cueEnd = cueStart + duration;
+    return { isCue: true, cueStart, cueEnd, duration };
+  }
+
   function calculateTrackPlaybackPosition(elementCurrentTime, track, elementDuration) {
     const rawTime = Number(elementCurrentTime) || 0;
     const rawDur = Number(elementDuration) || 0;
@@ -4328,12 +4350,11 @@
       };
     }
 
-    const isCue = track.cueStart !== undefined && track.cueStart !== null;
-    const cueStart = isCue ? Math.max(0, Number(track.cueStart) || 0) : 0;
-    const cueEnd = (isCue && track.cueEnd != null) ? Number(track.cueEnd) : null;
-    const trackDur = isCue
-      ? (Number(track.duration) > 0 ? Number(track.duration) : (cueEnd ? Math.max(0, cueEnd - cueStart) : Math.max(0, rawDur - cueStart)))
-      : (Number(track.duration) > 0 ? Number(track.duration) : rawDur);
+    const cueWindow = resolveCuePlaybackWindow(track, rawDur);
+    const isCue = cueWindow.isCue;
+    const cueStart = cueWindow.cueStart;
+    const cueEnd = isCue ? cueWindow.cueEnd : null;
+    const trackDur = cueWindow.duration;
 
     const trackCurrentTime = isCue
       ? Math.max(0, Math.min(trackDur, rawTime - cueStart))
@@ -4357,12 +4378,11 @@
     const currentRaw = Number(options.currentRawTime) || 0;
     const rawDur = Number(elementDuration) || 0;
 
-    const isCue = Boolean(track && track.cueStart !== undefined && track.cueStart !== null);
-    const cueStart = isCue ? Math.max(0, Number(track.cueStart) || 0) : 0;
-    const trackDur = isCue
-      ? (Number(track.duration) > 0 ? Number(track.duration) : Math.max(0, rawDur - cueStart))
-      : (Number(track && track.duration) > 0 ? Number(track.duration) : rawDur);
-    const cueEnd = isCue ? (track.cueEnd != null ? Number(track.cueEnd) : cueStart + trackDur) : rawDur;
+    const cueWindow = resolveCuePlaybackWindow(track, rawDur);
+    const isCue = cueWindow.isCue;
+    const cueStart = cueWindow.cueStart;
+    const trackDur = cueWindow.duration;
+    const cueEnd = cueWindow.cueEnd;
 
     let targetWithinTrack = 0;
     if (delta !== 0) {
@@ -4378,11 +4398,17 @@
     const absoluteTarget = isCue
       ? Math.min(Math.max(cueStart, cueStart + targetWithinTrack), Math.max(cueStart, cueEnd - 0.15))
       : Math.min(Math.max(0, targetWithinTrack), rawDur > 0 ? Math.max(0, rawDur - 0.15) : targetWithinTrack);
+    const boundedTrackTime = isCue
+      ? Math.min(trackDur, Math.max(0, absoluteTarget - cueStart))
+      : Math.min(trackDur, Math.max(0, absoluteTarget));
 
     return {
       targetAbsoluteTime: Math.round(absoluteTarget * 100) / 100,
-      targetTrackTime: Math.round(targetWithinTrack * 100) / 100,
-      isCue
+      targetTrackTime: Math.round(boundedTrackTime * 100) / 100,
+      isCue,
+      cueStart,
+      cueEnd,
+      trackDuration: Math.round(trackDur * 100) / 100
     };
   }
 
@@ -6061,6 +6087,32 @@
     if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
     if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
     return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  }
+
+  function formatIndexedDbAuditStatus(snapshot = {}) {
+    const rawState = String(snapshot.connectionState || 'unknown').toLowerCase();
+    const stateLabels = {
+      open: 'Đang kết nối',
+      connecting: 'Đang kết nối',
+      blocked: 'Đang chờ tab khác',
+      closed: 'Đã đóng',
+      error: 'Lỗi kết nối',
+      unknown: 'Chưa xác định'
+    };
+    const connectionLabel = stateLabels[rawState] || stateLabels.unknown;
+    const version = Math.max(0, Number(snapshot.version) || 0);
+    const recoveryCount = Math.max(0, Math.floor(Number(snapshot.reconnectCount) || 0));
+    const sliceCount = Math.max(0, Math.floor(Number(snapshot.sliceCount) || 0));
+    const sliceBytes = Math.max(0, Number(snapshot.sliceBytes) || 0);
+    const catalogCount = Math.max(0, Math.floor(Number(snapshot.catalogCount) || 0));
+    return {
+      connectionLabel,
+      versionLabel: version > 0 ? `v${version}` : '—',
+      recoveryLabel: `${recoveryCount} lần`,
+      bufferLabel: `${sliceCount} lát · ${formatStorageBytes(sliceBytes)}`,
+      catalogLabel: `${catalogCount} mục`,
+      summary: `IndexedDB ${connectionLabel} · ${version > 0 ? `v${version}` : 'chưa có phiên bản'} · tự phục hồi ${recoveryCount} lần · đệm ${sliceCount} lát (${formatStorageBytes(sliceBytes)})`
+    };
   }
 
   async function getStorageEstimate(storageManager) {
@@ -28573,6 +28625,143 @@
     return normalizeCustomKeymapConfig(rawKeymap);
   }
 
+  // Keep the user shortcut descriptor and MediaSession seek preference in one
+  // lazy, process-local snapshot. Opening the Listening Room can happen many
+  // times during a session, so parsing the same localStorage JSON on every
+  // open only adds work and can make low-power Android WebViews stutter.
+  const CUSTOM_KEYMAP_STORAGE_KEY = 'nocturne-custom-keymap-v1';
+  const MEDIA_SESSION_SEEK_STEPS_STORAGE_KEY = 'nocturne-media-session-seek-steps-v1';
+
+  function readShortcutSeekSteps(rawValue) {
+    if (rawValue === null || rawValue === undefined || rawValue === '') return null;
+    let value = rawValue;
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (!trimmed) return null;
+      try {
+        value = JSON.parse(trimmed);
+      } catch (_) {
+        const numeric = Number(trimmed);
+        return Number.isFinite(numeric) && numeric > 0
+          ? { seekStepFineSec: clampSeekStepFine(numeric), seekStepCoarseSec: clampSeekStepCoarse(numeric) }
+          : null;
+      }
+    }
+    if (typeof value === 'number') {
+      return Number.isFinite(value) && value > 0
+        ? { seekStepFineSec: clampSeekStepFine(value), seekStepCoarseSec: clampSeekStepCoarse(value) }
+        : null;
+    }
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const source = value.seekSteps && typeof value.seekSteps === 'object' ? value.seekSteps : value;
+    const fine = source.seekStepFineSec !== undefined
+      ? source.seekStepFineSec
+      : (source.fine !== undefined ? source.fine : source.arrowSeekSeconds);
+    const coarse = source.seekStepCoarseSec !== undefined
+      ? source.seekStepCoarseSec
+      : (source.coarse !== undefined ? source.coarse : (source.seekStepSec !== undefined ? source.seekStepSec : source.jkSeekSeconds));
+    if (fine === undefined && coarse === undefined) return null;
+    return {
+      seekStepFineSec: clampSeekStepFine(fine),
+      seekStepCoarseSec: clampSeekStepCoarse(coarse)
+    };
+  }
+
+  function createShortcutPreferenceCache(storage) {
+    const store = storage && typeof storage.getItem === 'function' ? storage : null;
+    let snapshot = null;
+    let jsonParseCount = 0;
+
+    const readStorage = key => {
+      if (!store) return null;
+      try { return store.getItem(key); } catch (_) { return null; }
+    };
+
+    const get = () => {
+      if (snapshot) return snapshot;
+
+      const rawKeymap = readStorage(CUSTOM_KEYMAP_STORAGE_KEY);
+      const rawSeekSteps = readStorage(MEDIA_SESSION_SEEK_STEPS_STORAGE_KEY);
+      let importedKeymap = null;
+      if (rawKeymap) {
+        let parsedKeymap = rawKeymap;
+        try {
+          parsedKeymap = JSON.parse(rawKeymap);
+          jsonParseCount++;
+        } catch (_) {
+          parsedKeymap = null;
+        }
+        if (parsedKeymap !== null) {
+          try {
+            const imported = importCustomKeymapBundle(parsedKeymap);
+            if (imported && imported.valid && imported.config) importedKeymap = imported.config;
+          } catch (_) {}
+        }
+      }
+
+      const customKeymap = importedKeymap || normalizeCustomKeymapConfig(null);
+      let parsedSeekSteps = rawSeekSteps;
+      if (rawSeekSteps && typeof rawSeekSteps === 'string') {
+        try {
+          parsedSeekSteps = JSON.parse(rawSeekSteps);
+          jsonParseCount++;
+        } catch (_) {
+          parsedSeekSteps = rawSeekSteps;
+        }
+      }
+      let seekSteps = readShortcutSeekSteps(parsedSeekSteps);
+      const keymapSteps = customKeymap && customKeymap.seekSteps ? {
+        seekStepFineSec: clampSeekStepFine(customKeymap.seekSteps.seekStepFineSec),
+        seekStepCoarseSec: clampSeekStepCoarse(customKeymap.seekSteps.seekStepCoarseSec)
+      } : null;
+      const rawStepSource = parsedSeekSteps && typeof parsedSeekSteps === 'object'
+        ? (parsedSeekSteps.seekSteps && typeof parsedSeekSteps.seekSteps === 'object' ? parsedSeekSteps.seekSteps : parsedSeekSteps)
+        : null;
+      const numericRawStep = (typeof parsedSeekSteps === 'number' || (typeof parsedSeekSteps === 'string' && Number.isFinite(Number(parsedSeekSteps))))
+        ? true
+        : false;
+      const rawHasFine = numericRawStep || Boolean(rawStepSource && Object.prototype.hasOwnProperty.call(rawStepSource, 'seekStepFineSec'));
+      const rawHasCoarse = numericRawStep || Boolean(rawStepSource && (
+        Object.prototype.hasOwnProperty.call(rawStepSource, 'seekStepCoarseSec') ||
+        Object.prototype.hasOwnProperty.call(rawStepSource, 'seekStepSec') ||
+        Object.prototype.hasOwnProperty.call(rawStepSource, 'coarse') ||
+        Object.prototype.hasOwnProperty.call(rawStepSource, 'jkSeekSeconds')
+      ));
+      if (seekSteps && keymapSteps) {
+        seekSteps = {
+          seekStepFineSec: rawHasFine ? seekSteps.seekStepFineSec : keymapSteps.seekStepFineSec,
+          seekStepCoarseSec: rawHasCoarse ? seekSteps.seekStepCoarseSec : keymapSteps.seekStepCoarseSec
+        };
+      } else if (!seekSteps && keymapSteps) {
+        seekSteps = keymapSteps;
+      }
+      if (!seekSteps) {
+        seekSteps = {
+          seekStepFineSec: SEEK_STEP_FINE_DEFAULT,
+          seekStepCoarseSec: SEEK_STEP_COARSE_DEFAULT
+        };
+      }
+
+      const normalizedSteps = Object.freeze({
+        seekStepFineSec: clampSeekStepFine(seekSteps.seekStepFineSec),
+        seekStepCoarseSec: clampSeekStepCoarse(seekSteps.seekStepCoarseSec)
+      });
+      snapshot = Object.freeze({
+        customKeymap,
+        seekSteps: normalizedSteps,
+        mediaSessionSeekStepSec: normalizedSteps.seekStepCoarseSec,
+        loadedFromStorage: Boolean(rawKeymap || rawSeekSteps)
+      });
+      return snapshot;
+    };
+
+    return Object.freeze({
+      get,
+      invalidate() { snapshot = null; },
+      getStats() { return { cached: Boolean(snapshot), jsonParseCount }; }
+    });
+  }
+
   function normalizeKeyboardEventKeyFast(rawKey, rawCode) {
     if (rawCode === 'Space' || rawKey === ' ' || rawKey === 'Spacebar') {
       return 'Space';
@@ -29355,6 +29544,197 @@
   }
 
   // ==========================================================================
+  // UPG-14 — Session Vault diagnostics for cold-start visibility
+  const SESSION_VAULT_PROVIDER_LABELS = Object.freeze({
+    google: 'Google Drive',
+    microsoft: 'Microsoft OneDrive / Entra',
+    subsonic: 'Subsonic / Navidrome',
+    jellyfin: 'Jellyfin',
+    blackcandy: 'Black Candy'
+  });
+
+  const SESSION_VAULT_ACTION_LABELS = Object.freeze({
+    reuse_cached_token: 'Dùng token đã lưu',
+    silent_refresh: 'Tự làm mới khi khởi động',
+    static_credentials_ready: 'Thông tin máy chủ sẵn sàng',
+    skip_unconfigured: 'Chưa cấu hình'
+  });
+
+  function normalizeSessionVaultNowMs(nowMs) {
+    const numeric = Number(nowMs);
+    return Number.isFinite(numeric) && numeric > 0 ? Math.floor(numeric) : Date.now();
+  }
+
+  function formatSessionVaultExpiry(expiresAt, nowMs) {
+    const normalized = normalizeVaultEpochMs(expiresAt, true);
+    if (normalized === null || normalized === 0) return 'Không đặt hạn';
+    const remainingMs = normalized - normalizeSessionVaultNowMs(nowMs);
+    if (remainingMs <= 0) return 'Đã hết hạn';
+    const totalMinutes = Math.max(1, Math.ceil(remainingMs / 60000));
+    if (totalMinutes < 60) return `Còn ${totalMinutes} phút`;
+    const totalHours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+    if (totalHours < 24) return minutes ? `Còn ${totalHours} giờ ${minutes} phút` : `Còn ${totalHours} giờ`;
+    const days = Math.floor(totalHours / 24);
+    const hours = totalHours % 24;
+    return hours ? `Còn ${days} ngày ${hours} giờ` : `Còn ${days} ngày`;
+  }
+
+  function formatSessionVaultColdStartAction(action) {
+    const key = typeof action === 'string' ? action.trim() : '';
+    return SESSION_VAULT_ACTION_LABELS[key] || 'Chưa rõ trạng thái';
+  }
+
+  function buildSessionVaultDiagnostics(vaultOrSnapshot, nowMs) {
+    const now = normalizeSessionVaultNowMs(nowMs);
+    const source = vaultOrSnapshot && typeof vaultOrSnapshot === 'object' ? vaultOrSnapshot : null;
+    const snapshot = source && typeof source.getSnapshot === 'function'
+      ? source.getSnapshot()
+      : (source && source.providers && typeof source.providers === 'object' ? source : { providers: {} });
+    const providers = snapshot && snapshot.providers && typeof snapshot.providers === 'object' ? snapshot.providers : {};
+    const rows = [];
+    for (let i = 0; i < MULTI_PROVIDER_CANONICAL_IDS.length; i++) {
+      const provider = MULTI_PROVIDER_CANONICAL_IDS[i];
+      const entry = providers[provider] && typeof providers[provider] === 'object' ? providers[provider] : null;
+      const detail = source && typeof source.evaluateColdStartDetail === 'function'
+        ? source.evaluateColdStartDetail(provider, now)
+        : {
+            provider,
+            action: entry && entry.accessTokenPresent ? (STATIC_SERVER_PROVIDERS.has(provider) ? 'static_credentials_ready' : 'reuse_cached_token') : 'skip_unconfigured',
+            remainingMs: entry && entry.expiresAt ? Number(entry.expiresAt) - now : null,
+            clockSkewDetected: false,
+            entry
+          };
+      const detailEntry = detail && detail.entry && typeof detail.entry === 'object' ? detail.entry : entry;
+      const expiresAt = detailEntry && detailEntry.expiresAt != null ? normalizeVaultEpochMs(detailEntry.expiresAt, true) : null;
+      const status = detailEntry && typeof detailEntry.lastStatus === 'string' && detailEntry.lastStatus.trim()
+        ? detailEntry.lastStatus.trim()
+        : 'unconfigured';
+      rows.push({
+        provider,
+        displayName: SESSION_VAULT_PROVIDER_LABELS[provider] || provider,
+        status,
+        action: detail && detail.action ? detail.action : 'skip_unconfigured',
+        actionLabel: formatSessionVaultColdStartAction(detail && detail.action),
+        expiresAt,
+        expiresLabel: formatSessionVaultExpiry(expiresAt, now),
+        remainingMs: detail && detail.remainingMs != null ? detail.remainingMs : null,
+        coldStart: true,
+        accountHint: detailEntry && typeof detailEntry.accountHint === 'string' ? detailEntry.accountHint : '',
+        accessTokenPresent: Boolean(detailEntry && detailEntry.accessTokenPresent),
+        clockSkewDetected: Boolean(detail && detail.clockSkewDetected)
+      });
+    }
+    return rows;
+  }
+
+  // ===========================================================================
+  // OPT-14 — Cross-tab refresh lease for Session Vault silent refresh
+  // ===========================================================================
+  const SESSION_VAULT_REFRESH_LEASE_KEY = 'nocturne-multi-provider-session-refresh-lease-v1';
+  const SESSION_VAULT_REFRESH_LEASE_MS = 15000;
+
+  function createSessionVaultRefreshCoordinator(storageLike, options = {}) {
+    const opts = options && typeof options === 'object' ? options : {};
+    const adapter = createStorageAdapter(storageLike);
+    const storageKey = typeof opts.storageKey === 'string' && opts.storageKey.trim()
+      ? opts.storageKey.trim()
+      : SESSION_VAULT_REFRESH_LEASE_KEY;
+    const ownerId = typeof opts.ownerId === 'string' && opts.ownerId.trim()
+      ? opts.ownerId.trim()
+      : `tab-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`;
+    const leaseMs = Number.isFinite(Number(opts.leaseMs)) && Number(opts.leaseMs) > 0
+      ? Math.floor(Number(opts.leaseMs))
+      : SESSION_VAULT_REFRESH_LEASE_MS;
+    const nowFn = typeof opts.nowFn === 'function' ? opts.nowFn : () => Date.now();
+    let acquireCount = 0;
+    let deniedCount = 0;
+    let releaseCount = 0;
+
+    function normalizeNow(nowOverride) {
+      const raw = nowOverride !== undefined ? Number(nowOverride) : Number(nowFn());
+      return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : Date.now();
+    }
+
+    function normalizeProvider(provider) {
+      return normalizeSessionProviderId(provider);
+    }
+
+    function readLease() {
+      const raw = adapter.get(storageKey);
+      if (typeof raw !== 'string' || !raw) return null;
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+        const provider = normalizeProvider(parsed.provider);
+        const expiresAt = normalizeVaultEpochMs(parsed.expiresAt, false);
+        const acquiredAt = normalizeVaultEpochMs(parsed.acquiredAt, false);
+        const owner = typeof parsed.ownerId === 'string' ? parsed.ownerId : '';
+        if (!provider || !owner || !expiresAt) return null;
+        return { provider, ownerId: owner, acquiredAt, expiresAt };
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function getLease(nowOverride) {
+      const lease = readLease();
+      if (!lease) return null;
+      const now = normalizeNow(nowOverride);
+      return lease.expiresAt > now ? Object.assign({}, lease) : null;
+    }
+
+    function tryAcquire(provider, nowOverride) {
+      const pid = normalizeProvider(provider);
+      if (!pid) return { acquired: false, provider: null, reason: 'unsupported_provider' };
+      const now = normalizeNow(nowOverride);
+      const current = getLease(now);
+      if (current && current.ownerId !== ownerId) {
+        deniedCount++;
+        return { acquired: false, provider: pid, reason: 'held_by_other_tab', lease: current };
+      }
+      const next = { v: 1, provider: pid, ownerId, acquiredAt: now, expiresAt: now + leaseMs };
+      adapter.set(storageKey, JSON.stringify(next));
+      const confirmed = getLease(now);
+      const acquired = Boolean(confirmed && confirmed.ownerId === ownerId && confirmed.provider === pid);
+      if (acquired) acquireCount++;
+      else deniedCount++;
+      return { acquired, provider: pid, reason: acquired ? 'acquired' : 'lost_race', lease: confirmed };
+    }
+
+    function release(provider, nowOverride) {
+      const pid = normalizeProvider(provider);
+      const current = getLease(nowOverride);
+      if (!pid || !current || current.provider !== pid || current.ownerId !== ownerId) return false;
+      adapter.remove(storageKey);
+      releaseCount++;
+      return true;
+    }
+
+    function handleStorageEvent(event) {
+      return Boolean(event && event.key === storageKey);
+    }
+
+    return {
+      storageKey,
+      ownerId,
+      leaseMs,
+      tryAcquire,
+      acquire: tryAcquire,
+      release,
+      getLease,
+      isHeldByOther(provider, nowOverride) {
+        const lease = getLease(nowOverride);
+        const pid = normalizeProvider(provider);
+        return Boolean(lease && lease.provider === pid && lease.ownerId !== ownerId);
+      },
+      handleStorageEvent,
+      getStats() {
+        return { storageKey, ownerId, leaseMs, acquireCount, deniedCount, releaseCount };
+      }
+    };
+  }
+
   // BUG-07 — SampleRate-Invariant RT60 Impulse Synthesis & Convolver Reconciler
   // ==========================================================================
   const IR_REFERENCE_SAMPLE_RATE = 48000;
@@ -29692,6 +30072,7 @@
         convolverState.activeProfile = 'bypass';
         convolverState.bufferSampleRate = null;
         convolverState._impulseSignature = 'bypass';
+        convolverState.lastImpulseMeta = null;
       }
       return {
         valid: true,
@@ -29700,7 +30081,8 @@
         recreatedNode,
         reason: null,
         targetSampleRate,
-        bufferSampleRate: null
+        bufferSampleRate: null,
+        lastImpulseMeta: null
       };
     }
 
@@ -29729,13 +30111,15 @@
         length: existingBuffer.length,
         durationSec: existingBuffer.length / targetSampleRate,
         rt60Sec: spec.rt60Sec,
-        audioBuffer: existingBuffer
+        audioBuffer: existingBuffer,
+        lastImpulseMeta: isWrapperState ? (convolverState.lastImpulseMeta || null) : null
       };
     }
 
     const irData = synthesizeSampleRateInvariantImpulseResponse(effectivePreset, targetSampleRate, prngSeed);
     if (!irData) {
       convolverNode.buffer = null;
+      if (isWrapperState) convolverState.lastImpulseMeta = null;
       return {
         valid: true,
         bypassed: true,
@@ -29743,9 +30127,17 @@
         recreatedNode,
         reason: null,
         targetSampleRate,
-        bufferSampleRate: null
+        bufferSampleRate: null,
+        lastImpulseMeta: null
       };
     }
+
+    const earlyReflectionDelayMs = Array.isArray(irData.earlyReflections) && irData.earlyReflections.length
+      ? irData.earlyReflections.reduce((min, reflection) => {
+        const tapMs = Number(reflection && reflection.tapMs);
+        return Number.isFinite(tapMs) ? Math.min(min, tapMs) : min;
+      }, Infinity)
+      : null;
 
     let audioBuffer = null;
     if (typeof activeContext.createBuffer === 'function') {
@@ -29770,8 +30162,78 @@
       };
     }
 
-    convolverNode.normalize = false;
-    convolverNode.buffer = audioBuffer;
+    // BUG-15: replacing the buffer on a live ConvolverNode can create a hard
+    // discontinuity in the wet path.  Keep the old convolver alive briefly and
+    // crossfade its wet gain into a parallel node when the wrapper has enough
+    // graph information to do so.  The fallback preserves the old behavior for
+    // bare nodes and minimal test/native contexts without GainNode factories.
+    let crossfaded = false;
+    const crossfadeMs = 120;
+    if (
+      isWrapperState && !recreatedNode && existingBuffer &&
+      typeof activeContext.createConvolver === 'function' &&
+      typeof activeContext.createGain === 'function' &&
+      convolverState.input && convolverState.output && convolverState.wetGain
+    ) {
+      let nextConvolver = null;
+      let nextWetGain = null;
+      try {
+        nextConvolver = activeContext.createConvolver();
+        nextWetGain = activeContext.createGain();
+        nextConvolver.normalize = false;
+        nextConvolver.buffer = audioBuffer;
+        convolverState.input.connect(nextConvolver);
+        nextConvolver.connect(nextWetGain);
+        nextWetGain.connect(convolverState.output);
+
+        const now = Number.isFinite(Number(activeContext.currentTime))
+          ? Number(activeContext.currentTime)
+          : 0;
+        const wetTarget = calculateAcousticWetDry(spec.id, convolverState.wet).wetGain;
+        const oldWetParam = convolverState.wetGain.gain;
+        const newWetParam = nextWetGain.gain;
+        if (newWetParam && typeof newWetParam.setValueAtTime === 'function') {
+          newWetParam.setValueAtTime(0, now);
+        } else if (newWetParam) {
+          newWetParam.value = 0;
+        }
+        if (newWetParam && typeof newWetParam.setTargetAtTime === 'function') {
+          newWetParam.setTargetAtTime(wetTarget, now, 0.015);
+        } else if (newWetParam && typeof newWetParam.setValueAtTime === 'function') {
+          newWetParam.setValueAtTime(wetTarget, now);
+        } else if (newWetParam) {
+          newWetParam.value = wetTarget;
+        }
+        if (oldWetParam && typeof oldWetParam.setTargetAtTime === 'function') {
+          oldWetParam.setTargetAtTime(0, now, 0.015);
+        } else if (oldWetParam && typeof oldWetParam.setValueAtTime === 'function') {
+          oldWetParam.setValueAtTime(0, now);
+        } else if (oldWetParam) {
+          oldWetParam.value = 0;
+        }
+
+        const oldConvolver = convolverNode;
+        const oldWetGain = convolverState.wetGain;
+        const cleanup = () => {
+          try { if (oldConvolver && typeof oldConvolver.disconnect === 'function') oldConvolver.disconnect(); } catch (_) {}
+          try { if (oldWetGain && typeof oldWetGain.disconnect === 'function') oldWetGain.disconnect(); } catch (_) {}
+        };
+        if (typeof setTimeout === 'function') {
+          const timer = setTimeout(cleanup, crossfadeMs);
+          if (timer && typeof timer.unref === 'function') timer.unref();
+        }
+        convolverState.convolver = nextConvolver;
+        convolverState.wetGain = nextWetGain;
+        crossfaded = true;
+      } catch (_) {
+        try { if (nextConvolver && typeof nextConvolver.disconnect === 'function') nextConvolver.disconnect(); } catch (_) {}
+        try { if (nextWetGain && typeof nextWetGain.disconnect === 'function') nextWetGain.disconnect(); } catch (_) {}
+      }
+    }
+    if (!crossfaded) {
+      convolverNode.normalize = false;
+      convolverNode.buffer = audioBuffer;
+    }
 
     if (isWrapperState) {
       convolverState.activeProfile = spec.id;
@@ -29781,8 +30243,11 @@
         profileId: spec.id,
         sampleRate: targetSampleRate,
         length: irData.length,
+        frames: irData.frames || irData.length,
         durationSec: irData.durationSec,
-        rt60Sec: irData.rt60Sec
+        rt60Sec: irData.rt60Sec,
+        earlyReflectionDelayMs: Number.isFinite(earlyReflectionDelayMs) ? earlyReflectionDelayMs : null,
+        gainCompensation: Number.isFinite(Number(irData.gainCompensation)) ? Number(irData.gainCompensation) : null
       };
     } else {
       convolverNode._impulseSignature = signature;
@@ -29800,6 +30265,9 @@
       length: irData.length,
       durationSec: irData.durationSec,
       rt60Sec: irData.rt60Sec,
+      crossfaded,
+      crossfadeMs: crossfaded ? crossfadeMs : 0,
+      lastImpulseMeta: isWrapperState ? convolverState.lastImpulseMeta : null,
       audioBuffer,
       irData
     };
@@ -29814,6 +30282,52 @@
   const EQ_SCRATCH_B2 = new Float64Array(EQ_CASCADE_SCRATCH_MAX_BANDS);
   const EQ_SCRATCH_A1 = new Float64Array(EQ_CASCADE_SCRATCH_MAX_BANDS);
   const EQ_SCRATCH_A2 = new Float64Array(EQ_CASCADE_SCRATCH_MAX_BANDS);
+  const EQ_FREQUENCY_GRID_CACHE_MAX_ENTRIES = 8;
+  const EQ_FREQUENCY_GRID_CACHE = new Map();
+
+  function getParametricEqFrequencyGrid(sampleRate, pointCount, minFreqHz, maxFreqHz) {
+    const key = `${sampleRate}|${pointCount}|${minFreqHz}|${maxFreqHz}`;
+    const cached = EQ_FREQUENCY_GRID_CACHE.get(key);
+    if (cached) {
+      // LRU refresh keeps the hot sample-rate/grid combinations resident.
+      EQ_FREQUENCY_GRID_CACHE.delete(key);
+      EQ_FREQUENCY_GRID_CACHE.set(key, cached);
+      return { grid: cached, cacheHit: true };
+    }
+
+    const frequenciesHz = new Float64Array(pointCount);
+    const cosW = new Float64Array(pointCount);
+    const sinW = new Float64Array(pointCount);
+    const cos2W = new Float64Array(pointCount);
+    const sin2W = new Float64Array(pointCount);
+    const logRatio = Math.log(maxFreqHz / minFreqHz);
+    const invSpan = pointCount > 1 ? 1 / (pointCount - 1) : 0;
+    const twoPiOverFs = (2 * Math.PI) / sampleRate;
+
+    for (let i = 0; i < pointCount; i++) {
+      const frequency = pointCount > 1
+        ? minFreqHz * Math.exp(logRatio * (i * invSpan))
+        : minFreqHz;
+      frequenciesHz[i] = frequency;
+      const w = frequency * twoPiOverFs;
+      const c1 = Math.cos(w);
+      const s1 = Math.sin(w);
+      cosW[i] = c1;
+      sinW[i] = s1;
+      cos2W[i] = 2 * c1 * c1 - 1;
+      sin2W[i] = 2 * s1 * c1;
+    }
+    frequenciesHz[0] = minFreqHz;
+    if (pointCount > 1) frequenciesHz[pointCount - 1] = maxFreqHz;
+
+    const grid = { frequenciesHz, cosW, sinW, cos2W, sin2W };
+    EQ_FREQUENCY_GRID_CACHE.set(key, grid);
+    while (EQ_FREQUENCY_GRID_CACHE.size > EQ_FREQUENCY_GRID_CACHE_MAX_ENTRIES) {
+      const oldestKey = EQ_FREQUENCY_GRID_CACHE.keys().next().value;
+      EQ_FREQUENCY_GRID_CACHE.delete(oldestKey);
+    }
+    return { grid, cacheHit: false };
+  }
 
   function normalizeCookbookSampleRate(sampleRate) {
     const parsed = Number(sampleRate);
@@ -30037,6 +30551,8 @@
     const frequenciesHz = resolveReusableFloat32Slice(outBuffers ? outBuffers.frequenciesHz : null, pointCount);
     const magnitudeDb = resolveReusableFloat32Slice(outBuffers ? outBuffers.magnitudeDb : null, pointCount);
     const phaseDeg = resolveReusableFloat32Slice(outBuffers ? outBuffers.phaseDeg : null, pointCount);
+    let frequencyGrid = null;
+    let frequencyGridCacheHit = false;
 
     if (customFreqs) {
       for (let i = 0; i < pointCount; i++) {
@@ -30049,18 +30565,10 @@
       const rawMax = opts.maxFreqHz !== undefined ? Number(opts.maxFreqHz) : 20000;
       const clampedMax = Math.min(Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 20000, maxSafeFreqHz);
       const maxFreqHz = Math.max(minFreqHz, clampedMax);
-
-      if (pointCount === 1 || maxFreqHz <= minFreqHz) {
-        frequenciesHz.fill(minFreqHz);
-      } else {
-        const logRatio = Math.log(maxFreqHz / minFreqHz);
-        const invSpan = 1 / (pointCount - 1);
-        for (let i = 0; i < pointCount; i++) {
-          frequenciesHz[i] = minFreqHz * Math.exp(logRatio * (i * invSpan));
-        }
-        frequenciesHz[0] = minFreqHz;
-        frequenciesHz[pointCount - 1] = maxFreqHz;
-      }
+      const cachedGrid = getParametricEqFrequencyGrid(sampleRate, pointCount, minFreqHz, maxFreqHz);
+      frequencyGrid = cachedGrid.grid;
+      frequencyGridCacheHit = cachedGrid.cacheHit;
+      frequenciesHz.set(frequencyGrid.frequenciesHz);
     }
 
     // Compile active biquad stages into scratch arrays (falls back to dynamic TypedArrays only if > 128 bands)
@@ -30110,6 +30618,7 @@
       flatResult.sampleRate = sampleRate;
       flatResult.pointCount = pointCount;
       flatResult.activeBandCount = 0;
+      flatResult.frequencyGridCacheHit = frequencyGridCacheHit;
       return flatResult;
     }
 
@@ -30120,10 +30629,10 @@
 
     for (let i = 0; i < pointCount; i++) {
       const w = frequenciesHz[i] * twoPiOverFs;
-      const c1 = Math.cos(w);
-      const s1 = Math.sin(w);
-      const c2 = 2 * c1 * c1 - 1;
-      const s2 = 2 * s1 * c1;
+      const c1 = frequencyGrid ? frequencyGrid.cosW[i] : Math.cos(w);
+      const s1 = frequencyGrid ? frequencyGrid.sinW[i] : Math.sin(w);
+      const c2 = frequencyGrid ? frequencyGrid.cos2W[i] : (2 * c1 * c1 - 1);
+      const s2 = frequencyGrid ? frequencyGrid.sin2W[i] : (2 * s1 * c1);
 
       let hRe = 1.0;
       let hIm = 0.0;
@@ -30182,6 +30691,7 @@
     result.sampleRate = sampleRate;
     result.pointCount = pointCount;
     result.activeBandCount = activeBandCount;
+    result.frequencyGridCacheHit = frequencyGridCacheHit;
     return result;
   }
 
@@ -31607,5 +32117,7 @@
     );
   }
 
-  return {UNKNOWN_ARTIST, UNKNOWN_ALBUM, normalizeSearchKey: metadataKey, parseFilenameMetadata, resolveTrackMetadata, normalizeAudioBlob, fetchAudioBlob, fetchAudioFirstSlice, FIRST_SLICE_BYTES, flacFirstFrameOffset, FIRST_SLICE_FRAME_ALLOWANCE_BYTES, FIRST_SLICE_MAX_BYTES, fetchAudioRetryDelayMs, isFetchAudioRetryable, trackMetadata, historyTrackKey, metadataOptions, filterTracks, groupTracks, compareTrackQuality, groupTrackVersions, parseLyrics, parseKaraokeWords, lyricWordAt, lyricLineAt, shouldScrollLyricIntoView, parseCloudConfig, PRELOAD_LEAD_SECONDS, shouldPreloadNext, clampSeekTime, CROSSFADE_MAX_SECONDS, crossfadeGains, calculateCrossfadeGains, CROSSFADE_CURVE_PROFILES, formatCrossfadeSummary, clampCrossfadeSeconds, shouldAutoCrossfade, resolveEffectiveTrackTiming, MAX_CLOUD_CATALOG_ENTRIES, pruneCatalogEntries, MAX_CATALOG_COVER_TOTAL_CHARS, capCatalogCovers, prepareRestoredCatalog, FIRST_SLICE_CACHE_MAX_ENTRIES, FIRST_SLICE_CACHE_MAX_BYTES, DSD_FIRST_SLICE_CACHE_MAX_BYTES, sliceCacheMetaMatches, pruneSliceCacheEntries, peakRmsFromTimeDomain, queueDisplayOrder, clampBalance, formatBalance, CROSSFEED_CUTOFF_HZ, CROSSFEED_DELAY_S, CROSSFEED_MAX_GAIN, clampCrossfeed, crossfeedCrossGain, formatCrossfeed, computeSignalPath, selectRoonRadioTrack, extractDominantColors, parseReplayGain, computeReplayGainMultiplier, formatReplayGain, summarizeAlbum, formatAlbumDuration, DEFAULT_SLEEP_FADEOUT_MS, calculateSleepFadeGain, formatSleepRemaining, formatSleepCountdownCompact, calculateAlbumRemainingSeconds, extendSleepTimer, calculateAdaptiveSleepStage, isOnlineState, formatNetworkStatus, canPlayOffline, TONE_BASS_FREQ_HZ, TONE_TREBLE_FREQ_HZ, TONE_GAIN_MIN_DB, TONE_GAIN_MAX_DB, clampToneGain, formatToneGain, formatToneSummary, generateWaveformPeaks, renderWaveformCanvas, calculateHoverSeekFraction, calculateHoverSeekTime, formatHoverTime, formatWaveformStatus, generatePinkNoiseBuffer, generateBrownNoiseBuffer, generateCampfireCrackleBuffer, createAmbientChannel, clampAmbientVolume, formatAmbientVolume, formatAmbientSummary, createZoneModel, formatRoonThreeLine, parseRoonCoreEndpoint, createRoonMooMessage, parseRoonMooMessage, formatRoonZoneStatus, filterTracksByFocus, countFocusCategories, formatFocusBadge, computeRoonSignalLed, buildRoonSignalPathStages, AUTOEQ_PROFILES, getAutoEqProfile, listAutoEqProfiles, calculateAutoEqPreamp, formatAutoEqProfile, clampPhaseInvert, formatPhaseInvert, cleanSearchQuery, generateDeterministicWaveform, parseCueSheet, evaluateSmartPlaylist, clampRating, formatRating, calculateDynamicRange, formatDynamicRange, calculateBufferLookahead, formatBufferLookahead, calculateGaplessReadiness, buildSubsonicUrl, parseSubsonicSong, extractDecade, filterTracksByDecade, isScrobbleEligible, buildListenBrainzPayload, buildJellyfinUrl, parseJellyfinItem, groupTracksByAlbumArtist, calculatePlaybackRate, buildBlackCandyAuthHeader, buildBlackCandyUrl, parseBlackCandySong, parseLrcWithOffsetAndTags, smartQueuePlayNext, smartQueueAppend, smartQueueReorder, reorderQueueByIds, savePlaybackSession, restorePlaybackSession, formatResumePrompt, LIMITER_PROFILES, getLimiterProfile, applyLimiterParams, formatLimiterSummary, VISUALIZER_THEMES, getVisualizerTheme, cycleVisualizerTheme, updateVisualizerPeaks, renderVisualizerSpectrum, matchSearchQuery, scoreSearchMatch, highlightSearchMatch, SEARCH_HISTORY_KEY, getSearchHistory, addSearchHistory, clearSearchHistory, formatStorageBytes, getStorageEstimate, auditOfflineStorage, getOfflineTrackList, shouldPreloadTrack, getNextPlayableTrack, calculateAudioEnergyBands, AMBIENT_STAGE_MODES, calculateAmbientPulseTransform, formatAmbientStageSummary, calculateTrackPlaybackPosition, calculateSeekTargetTime, resolveMediaSessionPositionState, GENRE_MOOD_DEFINITIONS, detectTrackMoodAndGenre, groupTracksByGenreMood, STORAGE_TIERS, categorizeStorageItem, calculateStorageTierMetrics, auditMemoryLeaks, pruneUnreferencedObjectUrls, formatMemoryAuditSummary, STANDARD_EQ_FREQUENCIES, sanitizeBiquadFilterParams, calculateBiquadFrequencyResponse, calculateCombinedEqCurve, formatEqCurveSummary, calculateStereoPhaseCorrelation, calculateStereoSoundstageWidth, formatStereoCorrelationBadge, calculateLyricsOffsetTime, clampLyricsOffset, formatLyricsOffset, calculateLyricsLineOpacity, calculateAdaptiveCacheLimits, computeLruCacheEviction, formatCacheTelemetry, evaluateStorageHealth, calculateInterSamplePeak, calculateTruePeakHeadroom, formatTruePeakBadge, calculateSwipeGesture, calculateSpringTransform, formatSwipeHint, renderVisualizerOscilloscope, calculateQueueMetrics, formatQueueSummaryBadge, calculateLyricWordProgress, generateLrcExportContent, exportAppConfiguration, validateAndParseConfiguration, mergeRestoredConfiguration, calculateAudioMemoryFootprint, ROOM_ACOUSTIC_PROFILES, getRoomAcousticProfile, listRoomAcousticProfiles, clampAcousticWet, calculateAcousticWetDry, formatAcousticSummary, generateImpulseResponse, calculateVuBallistics, cycleVisualizerMode, formatVisualizerMode, renderVisualizerVuMeter, scheduleMultiTrackPreload, defragmentCacheDatabase, calculatePreloadReadiness, formatPreloadReadinessBadge, PARAMETRIC_EQ_PRESETS, getParametricEqPreset, listParametricEqPresets, calculatePresetAutoPreamp, formatParametricEqSummary, hexToRgba, calculateVisualizerStrobe, renderVisualizerBackdropGlow, formatVisualizerThemeSummary, resolveAlbumPlaybackQueue, resolveNextSequentialTrack, shouldEnforceSequentialPlayback, formatPlaybackContextSummary, buildShareablePlaylistPayload, encodeShareablePlaylistLink, parseShareablePlaylistPayload, matchPlaylistWithLibrary, exportPlaylistM3u8, parseM3u8Playlist, calculateAudioChunkRanges, shouldCacheAudioStream, formatStreamChunkStatus, buildServiceWorkerCacheManifest, SUB_BASS_PUNCH_PROFILES, getSubBassPunchProfile, calculateSubBassPunchParams, formatSubBassPunchSummary, calculateLowFrequencyTransientDecay, calculateThermalBallistics, formatThermalBallisticsBadge, calculateSoundstageAcousticVectors, formatSoundstageVectorsSummary, renderAcousticSoundstageCanvas, ACOUSTIC_TAG_TAXONOMY, autoTagTrackAcoustics, CONTEXTUAL_PLAYLIST_PRESETS, recommendContextualPlaylist, formatContextualRecommendationBadge, calculateNetworkThroughputAdaptiveProfile, calculateThrottlingBackoff, evaluateLookaheadBufferPipeline, formatLookaheadPipelineTelemetry, LOUDNESS_STANDARDS, getLoudnessStandard, listLoudnessStandards, calculateTruePeakAutoGuard, estimateLoudnessLUFS, calculateDynamicReplayGain, formatDynamicReplayGainSummary, STAGE_AURA_PRESETS, getStageAuraPreset, listStageAuraPresets, calculateMultiBandStrobe, renderMultiBandAmbientAura, formatMultiBandAuraSummary, cleanLyricsSearchKey, calculateStringSimilarity, scoreLyricsCandidateMatch, normalizeAndSanitizeLrc, createLyricsVaultEntry, validateLyricsVaultEntry, formatLyricsVaultTelemetry, scheduleQueueLyricsPreload, FORMAT_CODES, REVERSE_FORMAT_CODES, SOURCE_CODES, REVERSE_SOURCE_CODES, compressLibraryTrackIndex, decompressLibraryTrackIndex, buildLibraryInvertedIndex, queryInvertedIndex, batchProcessLibraryScan, evaluateLibraryIndexHealth, formatLibraryIndexHealthReport, CROSSFEED_PRESETS, getCrossfeedPreset, listCrossfeedPresets, calculateCrossfeedMatrixParams, formatCrossfeedMatrixSummary, calculateAdaptiveRoomWetDry, calculateLogarithmicFrequencyBins, calculateBallisticSpectrumDynamics, calculateBeatStrobeChromaticAura, BPM_TEMPO_TIERS, getTempoTier, estimateTrackBpmFromEnergyHistory, formatTempoEnergyBadge, sequenceHarmonicBpmQueue, filterTracksByBpmTier, computeLibraryDifferentialDelta, mergeDifferentialCatalog, formatDifferentialSyncTelemetry, estimateOfflineStorageAvailability, formatStorageCapacityForecast, TUBE_EMULATION_PROFILES, getTubeEmulationProfile, listTubeEmulationProfiles, generateTubeTransferCurve, formatTubeEmulationSummary, calculateMiniHudScrubFraction, calculateMiniHudScrubTime, renderMiniHudWaveformScrubber, calculateVuGravityBallistics, formatVuBallisticsTelemetry, calculateSonicSimilarityScore, generateSonicFlowQueue, formatSonicFlowBadge, filterTracksBySonicRange, evaluateAudioMemoryBudget, compressChunkMetadataMap, decompressChunkMetadataMap, formatAudioMemoryBudgetTelemetry, DSD_ULTRASONIC_FILTERS, getDsdUltrasonicFilter, listDsdUltrasonicFilters, calculateUltrasonicFilterResponse, formatDsdUltrasonicFilterTelemetry, calculateSpatialVectorSpectrogram, formatSpatialVectorTelemetry, renderSpatialVectorCanvas, calculateTrackEngagementRating, categorizeFavoritesByMoodQuality, formatTrackEngagementTelemetry, calculatePrefetchPriorityScore, evaluateCachePipelineConcurrency, scheduleOfflineQueuePrefetch, formatPrefetchQueueTelemetry, computePrefetchBackoffDelayMs, shouldYieldBackgroundPrefetch, SUB_BASS_PHASE_PROFILES, getSubBassPhaseProfile, listSubBassPhaseProfiles, calculateSubBassPhaseParams, generateBassExciterTransferCurve, formatSubBassPhaseTelemetry, POLAR_RADAR_MODES, getPolarRadarMode, calculatePolarRadarSoundstage, formatPolarRadarTelemetry, renderPolarRadarCanvas, createOptimisticTrackState, formatSelectionLatency, canStartInstantPlayback, scheduleNonBlockingTask, buildAlbumKey, propagateAlbumCovers, resolveTrackCover, extractFolderArtCandidates, extractTrackDirectory, instantResolveTrackCover, instantPropagateCovers, createFiioTrack, buildFiioCoverUrl, inferFiioFolderMetadata, enrichFiioTrackMetadata, parseFiioScanResults, isFiioDapEnvironment, getFiioDapMode, formatFiioScanTelemetry, parseCloudAuthTokenInput, diagnoseCloudAuthError, buildTrackAnnotationKey, normalizeTrackAnnotation, formatAnnotationSummary, mergeTrackAnnotations, filterTracksByAnnotationQuery, safeRevokeObjectUrlRegistry, createAbortableTrackLoader, validateBinaryAudioHeaderBounds, computeLrclibRetryDelayMs, parseLyricsfileYaml, serializeLyricsfileYaml, findActiveLyricStateBinary, createZeroAllocFrameScratchpad, parseSafeAudioContainerMetadata, parseAudioBinaryHeaderSafe: parseSafeAudioContainerMetadata, probeMp4TailMoovRangeAsync, applyMp4SliceMetadataToTrack, extractDsfTailId3Metadata, buildDsfTailCacheKey, createDsfTailMetadataCache, getSharedDsfTailMetadataCache, fetchDsfTailId3CoalescedAsync, computeAudioFingerprint64k, computeAudioFingerprint64kAsync, computeFastFingerprintKey, createFingerprintLyricsCacheStore, createProactiveOAuthTokenRefreshScheduler, isEditableKeyboardTarget, resolvePlayerKeyboardShortcut, validateAndClampAudioGraphParams, reconcileAudioNodeGraphForSampleRate, verifyLrclibPowTarget, solveLrclibChallengeSync, solveLrclibChallengeAsync, reconcileLyricDurationWithAudio, buildLrclibPublishPayload, createTypedLyricBufferPool, createTypedLyricSegmentIndex, createAbortableSequentialRequestQueue, computeCrc32Hex, normalizeSpecialConfigNumber, canonicalizeConfigPayloadSafe, signConfigurationBundle, verifyConfigurationBundle, createStreamingCrc32Hasher, createStreamingSha256Hasher, createStreamingDualIntegrityHasher, computeChunkedBackupIntegrityAsync, signConfigurationBundleAsync, verifyConfigurationBundleAsync, createAdaptiveCanvasRenderGovernor, createVisualizerFpsMonitor, formatVisualizerRenderTelemetry, parseSafeMp4AlacBoxMetadata, parseAppleSoundCheckItunNorm, parseMp4IlstMetadataSafe, computeAntiClippingLinearGain, extractBinaryReplayGainTags, decodeRva2FramePayload, readHeadSlice64kZeroCopy, computeSourceFingerprint64kAsync, readHeadSliceReplayGainAndFingerprintAsync, FINGERPRINT_PRIORITY_TIERS, calculateFingerprintPriorityScore, createPrioritizedFingerprintQueue, formatFingerprintQueueTelemetry, createResilientIndexedDbManager, createCrossTabCacheSync, normalizeCustomKeymapConfig, exportCustomKeymapBundle, importCustomKeymapBundle, computeMediaSessionSeekOffset, createMultiProviderSessionVault, synthesizeSampleRateInvariantImpulseResponse, reconcileConvolverImpulseForSampleRate, computeBiquadCoefficientsCookbook, evaluateParametricEqResponseCurve, createPreallocatedPowAsciiScratchpad, createLrclibPowWorkerRunner, estimatePowTargetExpectedHashes, formatPowProgressStatus, createPowProgressController, classifyLyricVocalRole, resolveMultiVoiceLyricLanes, getSharedLyricSegmentCoordinator, createPreloadLifecycleController, parseOrderNumber, extractDiscAndTrackFromPath, getTrackOrderInfo, compareAlbumTracks, sortAlbumTracks, parseFlacMetadataSafe, scoreFolderCoverFilename, primaryArtistName, isCompilationArtistName, resolveTrackCollectionArtist, buildLibraryCollections, isDiscSubfolderName, parseDiscSubfolderInfo, stripAlbumDiscSuffix, decodeSafDocRelativePath, resolveFolderCoverWithDiscFallback, isSkippableLocalDirectoryName, FETCH_AUDIO_SLICE_TIMEOUT_MS, FETCH_AUDIO_FULL_TIMEOUT_MS, FETCH_AUDIO_TAIL_PROBE_TIMEOUT_MS, stableFavoriteKey, isTrackInFavorites, buildStableTrackRef, matchTrackByStableRef, deduplicateCatalogCovers, resolveM3uRelativePath, setM3uMatchHints};
+  return {UNKNOWN_ARTIST, UNKNOWN_ALBUM, normalizeSearchKey: metadataKey, parseFilenameMetadata, resolveTrackMetadata, normalizeAudioBlob, fetchAudioBlob, fetchAudioFirstSlice, FIRST_SLICE_BYTES, flacFirstFrameOffset, FIRST_SLICE_FRAME_ALLOWANCE_BYTES, FIRST_SLICE_MAX_BYTES, fetchAudioRetryDelayMs, isFetchAudioRetryable, trackMetadata, historyTrackKey, metadataOptions, filterTracks, groupTracks, compareTrackQuality, groupTrackVersions, parseLyrics, parseKaraokeWords, lyricWordAt, lyricLineAt, shouldScrollLyricIntoView, parseCloudConfig, PRELOAD_LEAD_SECONDS, shouldPreloadNext, clampSeekTime, CROSSFADE_MAX_SECONDS, crossfadeGains, calculateCrossfadeGains, CROSSFADE_CURVE_PROFILES, formatCrossfadeSummary, clampCrossfadeSeconds, shouldAutoCrossfade, resolveEffectiveTrackTiming, MAX_CLOUD_CATALOG_ENTRIES, pruneCatalogEntries, MAX_CATALOG_COVER_TOTAL_CHARS, capCatalogCovers, prepareRestoredCatalog, FIRST_SLICE_CACHE_MAX_ENTRIES, FIRST_SLICE_CACHE_MAX_BYTES, DSD_FIRST_SLICE_CACHE_MAX_BYTES, sliceCacheMetaMatches, pruneSliceCacheEntries, peakRmsFromTimeDomain, queueDisplayOrder, clampBalance, formatBalance, CROSSFEED_CUTOFF_HZ, CROSSFEED_DELAY_S, CROSSFEED_MAX_GAIN, clampCrossfeed, crossfeedCrossGain, formatCrossfeed, computeSignalPath, selectRoonRadioTrack, extractDominantColors, parseReplayGain, computeReplayGainMultiplier, formatReplayGain, summarizeAlbum, formatAlbumDuration, DEFAULT_SLEEP_FADEOUT_MS, calculateSleepFadeGain, formatSleepRemaining, formatSleepCountdownCompact, calculateAlbumRemainingSeconds, extendSleepTimer, calculateAdaptiveSleepStage, isOnlineState, formatNetworkStatus, canPlayOffline, TONE_BASS_FREQ_HZ, TONE_TREBLE_FREQ_HZ, TONE_GAIN_MIN_DB, TONE_GAIN_MAX_DB, clampToneGain, formatToneGain, formatToneSummary, generateWaveformPeaks, renderWaveformCanvas, calculateHoverSeekFraction, calculateHoverSeekTime, formatHoverTime, formatWaveformStatus, generatePinkNoiseBuffer, generateBrownNoiseBuffer, generateCampfireCrackleBuffer, createAmbientChannel, clampAmbientVolume, formatAmbientVolume, formatAmbientSummary, createZoneModel, formatRoonThreeLine, parseRoonCoreEndpoint, createRoonMooMessage, parseRoonMooMessage, formatRoonZoneStatus, filterTracksByFocus, countFocusCategories, formatFocusBadge, computeRoonSignalLed, buildRoonSignalPathStages, AUTOEQ_PROFILES, getAutoEqProfile, listAutoEqProfiles, calculateAutoEqPreamp, formatAutoEqProfile, clampPhaseInvert, formatPhaseInvert, cleanSearchQuery, generateDeterministicWaveform, parseCueSheet, evaluateSmartPlaylist, clampRating, formatRating, calculateDynamicRange, formatDynamicRange, calculateBufferLookahead, formatBufferLookahead, calculateGaplessReadiness, buildSubsonicUrl, parseSubsonicSong, extractDecade, filterTracksByDecade, isScrobbleEligible, buildListenBrainzPayload, buildJellyfinUrl, parseJellyfinItem, groupTracksByAlbumArtist, calculatePlaybackRate, buildBlackCandyAuthHeader, buildBlackCandyUrl, parseBlackCandySong, parseLrcWithOffsetAndTags, smartQueuePlayNext, smartQueueAppend, smartQueueReorder, reorderQueueByIds, savePlaybackSession, restorePlaybackSession, formatResumePrompt, LIMITER_PROFILES, getLimiterProfile, applyLimiterParams, formatLimiterSummary, VISUALIZER_THEMES, getVisualizerTheme, cycleVisualizerTheme, updateVisualizerPeaks, renderVisualizerSpectrum, matchSearchQuery, scoreSearchMatch, highlightSearchMatch, SEARCH_HISTORY_KEY, getSearchHistory, addSearchHistory, clearSearchHistory, formatStorageBytes, formatIndexedDbAuditStatus, getStorageEstimate, auditOfflineStorage, getOfflineTrackList, shouldPreloadTrack, getNextPlayableTrack, calculateAudioEnergyBands, AMBIENT_STAGE_MODES, calculateAmbientPulseTransform, formatAmbientStageSummary, resolveCuePlaybackWindow, calculateTrackPlaybackPosition, calculateSeekTargetTime, resolveMediaSessionPositionState, GENRE_MOOD_DEFINITIONS, detectTrackMoodAndGenre, groupTracksByGenreMood, STORAGE_TIERS, categorizeStorageItem, calculateStorageTierMetrics, auditMemoryLeaks, pruneUnreferencedObjectUrls, formatMemoryAuditSummary, STANDARD_EQ_FREQUENCIES, sanitizeBiquadFilterParams, calculateBiquadFrequencyResponse, calculateCombinedEqCurve, formatEqCurveSummary, calculateStereoPhaseCorrelation, calculateStereoSoundstageWidth, formatStereoCorrelationBadge, calculateLyricsOffsetTime, clampLyricsOffset, formatLyricsOffset, calculateLyricsLineOpacity, calculateAdaptiveCacheLimits, computeLruCacheEviction, formatCacheTelemetry, evaluateStorageHealth, calculateInterSamplePeak, calculateTruePeakHeadroom, formatTruePeakBadge, calculateSwipeGesture, calculateSpringTransform, formatSwipeHint, renderVisualizerOscilloscope, calculateQueueMetrics, formatQueueSummaryBadge, calculateLyricWordProgress, generateLrcExportContent, exportAppConfiguration, validateAndParseConfiguration, mergeRestoredConfiguration, calculateAudioMemoryFootprint, ROOM_ACOUSTIC_PROFILES, getRoomAcousticProfile, listRoomAcousticProfiles, clampAcousticWet, calculateAcousticWetDry, formatAcousticSummary, generateImpulseResponse, calculateVuBallistics, cycleVisualizerMode, formatVisualizerMode, renderVisualizerVuMeter, scheduleMultiTrackPreload, defragmentCacheDatabase, calculatePreloadReadiness, formatPreloadReadinessBadge, PARAMETRIC_EQ_PRESETS, getParametricEqPreset, listParametricEqPresets, calculatePresetAutoPreamp, formatParametricEqSummary, hexToRgba, calculateVisualizerStrobe, renderVisualizerBackdropGlow, formatVisualizerThemeSummary, resolveAlbumPlaybackQueue, resolveNextSequentialTrack, shouldEnforceSequentialPlayback, formatPlaybackContextSummary, buildShareablePlaylistPayload, encodeShareablePlaylistLink, parseShareablePlaylistPayload, matchPlaylistWithLibrary, exportPlaylistM3u8, parseM3u8Playlist, calculateAudioChunkRanges, shouldCacheAudioStream, formatStreamChunkStatus, buildServiceWorkerCacheManifest, SUB_BASS_PUNCH_PROFILES, getSubBassPunchProfile, calculateSubBassPunchParams, formatSubBassPunchSummary, calculateLowFrequencyTransientDecay, calculateThermalBallistics, formatThermalBallisticsBadge, calculateSoundstageAcousticVectors, formatSoundstageVectorsSummary, renderAcousticSoundstageCanvas, ACOUSTIC_TAG_TAXONOMY, autoTagTrackAcoustics, CONTEXTUAL_PLAYLIST_PRESETS, recommendContextualPlaylist, formatContextualRecommendationBadge, calculateNetworkThroughputAdaptiveProfile, calculateThrottlingBackoff, evaluateLookaheadBufferPipeline, formatLookaheadPipelineTelemetry, LOUDNESS_STANDARDS, getLoudnessStandard, listLoudnessStandards, calculateTruePeakAutoGuard, estimateLoudnessLUFS, calculateDynamicReplayGain, formatDynamicReplayGainSummary, STAGE_AURA_PRESETS, getStageAuraPreset, listStageAuraPresets, calculateMultiBandStrobe, renderMultiBandAmbientAura, formatMultiBandAuraSummary, cleanLyricsSearchKey, calculateStringSimilarity, scoreLyricsCandidateMatch, normalizeAndSanitizeLrc, createLyricsVaultEntry, validateLyricsVaultEntry, formatLyricsVaultTelemetry, scheduleQueueLyricsPreload, FORMAT_CODES, REVERSE_FORMAT_CODES, SOURCE_CODES, REVERSE_SOURCE_CODES, compressLibraryTrackIndex, decompressLibraryTrackIndex, buildLibraryInvertedIndex, queryInvertedIndex, batchProcessLibraryScan, evaluateLibraryIndexHealth, formatLibraryIndexHealthReport, CROSSFEED_PRESETS, getCrossfeedPreset, listCrossfeedPresets, calculateCrossfeedMatrixParams, formatCrossfeedMatrixSummary, calculateAdaptiveRoomWetDry, calculateLogarithmicFrequencyBins, calculateBallisticSpectrumDynamics, calculateBeatStrobeChromaticAura, BPM_TEMPO_TIERS, getTempoTier, estimateTrackBpmFromEnergyHistory, formatTempoEnergyBadge, sequenceHarmonicBpmQueue, filterTracksByBpmTier, computeLibraryDifferentialDelta, mergeDifferentialCatalog, formatDifferentialSyncTelemetry, estimateOfflineStorageAvailability, formatStorageCapacityForecast, TUBE_EMULATION_PROFILES, getTubeEmulationProfile, listTubeEmulationProfiles, generateTubeTransferCurve, formatTubeEmulationSummary, calculateMiniHudScrubFraction, calculateMiniHudScrubTime, renderMiniHudWaveformScrubber, calculateVuGravityBallistics, formatVuBallisticsTelemetry, calculateSonicSimilarityScore, generateSonicFlowQueue, formatSonicFlowBadge, filterTracksBySonicRange, evaluateAudioMemoryBudget, compressChunkMetadataMap, decompressChunkMetadataMap, formatAudioMemoryBudgetTelemetry, DSD_ULTRASONIC_FILTERS, getDsdUltrasonicFilter, listDsdUltrasonicFilters, calculateUltrasonicFilterResponse, formatDsdUltrasonicFilterTelemetry, calculateSpatialVectorSpectrogram, formatSpatialVectorTelemetry, renderSpatialVectorCanvas, calculateTrackEngagementRating, categorizeFavoritesByMoodQuality, formatTrackEngagementTelemetry, calculatePrefetchPriorityScore, evaluateCachePipelineConcurrency, scheduleOfflineQueuePrefetch, formatPrefetchQueueTelemetry, computePrefetchBackoffDelayMs, shouldYieldBackgroundPrefetch, SUB_BASS_PHASE_PROFILES, getSubBassPhaseProfile, listSubBassPhaseProfiles, calculateSubBassPhaseParams, generateBassExciterTransferCurve, formatSubBassPhaseTelemetry, POLAR_RADAR_MODES, getPolarRadarMode, calculatePolarRadarSoundstage, formatPolarRadarTelemetry, renderPolarRadarCanvas, createOptimisticTrackState, formatSelectionLatency, canStartInstantPlayback, scheduleNonBlockingTask, buildAlbumKey, propagateAlbumCovers, resolveTrackCover, extractFolderArtCandidates, extractTrackDirectory, instantResolveTrackCover, instantPropagateCovers, createFiioTrack, buildFiioCoverUrl, inferFiioFolderMetadata, enrichFiioTrackMetadata, parseFiioScanResults, isFiioDapEnvironment, getFiioDapMode, formatFiioScanTelemetry, parseCloudAuthTokenInput, diagnoseCloudAuthError, buildTrackAnnotationKey, normalizeTrackAnnotation, formatAnnotationSummary, mergeTrackAnnotations, filterTracksByAnnotationQuery, safeRevokeObjectUrlRegistry, createAbortableTrackLoader, validateBinaryAudioHeaderBounds, computeLrclibRetryDelayMs, parseLyricsfileYaml, serializeLyricsfileYaml, findActiveLyricStateBinary, createZeroAllocFrameScratchpad, parseSafeAudioContainerMetadata, parseAudioBinaryHeaderSafe: parseSafeAudioContainerMetadata, probeMp4TailMoovRangeAsync, applyMp4SliceMetadataToTrack, extractDsfTailId3Metadata, buildDsfTailCacheKey, createDsfTailMetadataCache, getSharedDsfTailMetadataCache, fetchDsfTailId3CoalescedAsync, computeAudioFingerprint64k, computeAudioFingerprint64kAsync, computeFastFingerprintKey, createFingerprintLyricsCacheStore, createProactiveOAuthTokenRefreshScheduler, isEditableKeyboardTarget, resolvePlayerKeyboardShortcut, validateAndClampAudioGraphParams, reconcileAudioNodeGraphForSampleRate, verifyLrclibPowTarget, solveLrclibChallengeSync, solveLrclibChallengeAsync, reconcileLyricDurationWithAudio, buildLrclibPublishPayload, createTypedLyricBufferPool, createTypedLyricSegmentIndex, createAbortableSequentialRequestQueue, computeCrc32Hex, normalizeSpecialConfigNumber, canonicalizeConfigPayloadSafe, signConfigurationBundle, verifyConfigurationBundle, createStreamingCrc32Hasher, createStreamingSha256Hasher, createStreamingDualIntegrityHasher, computeChunkedBackupIntegrityAsync, signConfigurationBundleAsync, verifyConfigurationBundleAsync, createAdaptiveCanvasRenderGovernor, createVisualizerFpsMonitor, formatVisualizerRenderTelemetry, parseSafeMp4AlacBoxMetadata, parseAppleSoundCheckItunNorm, parseMp4IlstMetadataSafe, computeAntiClippingLinearGain, extractBinaryReplayGainTags, decodeRva2FramePayload, readHeadSlice64kZeroCopy, computeSourceFingerprint64kAsync, readHeadSliceReplayGainAndFingerprintAsync, FINGERPRINT_PRIORITY_TIERS, calculateFingerprintPriorityScore, createPrioritizedFingerprintQueue, formatFingerprintQueueTelemetry, createResilientIndexedDbManager, createCrossTabCacheSync, normalizeCustomKeymapConfig, exportCustomKeymapBundle, importCustomKeymapBundle, createShortcutPreferenceCache, computeMediaSessionSeekOffset, createMultiProviderSessionVault, formatSessionVaultExpiry, formatSessionVaultColdStartAction, buildSessionVaultDiagnostics, createSessionVaultRefreshCoordinator, synthesizeSampleRateInvariantImpulseResponse, reconcileConvolverImpulseForSampleRate, computeBiquadCoefficientsCookbook, evaluateParametricEqResponseCurve, createPreallocatedPowAsciiScratchpad, createLrclibPowWorkerRunner, estimatePowTargetExpectedHashes, formatPowProgressStatus, createPowProgressController, classifyLyricVocalRole, resolveMultiVoiceLyricLanes, getSharedLyricSegmentCoordinator, createPreloadLifecycleController, parseOrderNumber, extractDiscAndTrackFromPath, getTrackOrderInfo, compareAlbumTracks, sortAlbumTracks, parseFlacMetadataSafe, scoreFolderCoverFilename, primaryArtistName, isCompilationArtistName, resolveTrackCollectionArtist, buildLibraryCollections, isDiscSubfolderName, parseDiscSubfolderInfo, stripAlbumDiscSuffix, decodeSafDocRelativePath, resolveFolderCoverWithDiscFallback, isSkippableLocalDirectoryName, FETCH_AUDIO_SLICE_TIMEOUT_MS, FETCH_AUDIO_FULL_TIMEOUT_MS, FETCH_AUDIO_TAIL_PROBE_TIMEOUT_MS, stableFavoriteKey, isTrackInFavorites, buildStableTrackRef, matchTrackByStableRef, deduplicateCatalogCovers, resolveM3uRelativePath, setM3uMatchHints};
 });
+
+
