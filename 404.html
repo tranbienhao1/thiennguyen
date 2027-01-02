@@ -3786,8 +3786,15 @@
     // tối đa 512 KiB ký tự, còn lại lưu null để lần khôi phục sau nạp lại
     // metadata thay vì phình catalog offline. Ảnh hiển thị trong phiên giữ nguyên.
     const MAX_CATALOG_COVER_CHARS = 512 * 1024;
+    function isBrowserExternalCoverUrl(cover) {
+      if (typeof cover !== 'string' || !cover) return false;
+      if (typeof window === 'undefined' || window.NocturneNative) return false;
+      const match = cover.match(/^https?:\/\/([^/?#:]+)/i);
+      return Boolean(match && /(?:^|\.)googleusercontent\.com$/i.test(match[1]));
+    }
     function coverForCatalog(cover) {
       if (typeof cover !== 'string' || !cover) return null;
+      if (isBrowserExternalCoverUrl(cover)) return null;
       if (!cover.startsWith('data:image')) return cover;
       return cover.length > MAX_CATALOG_COVER_CHARS ? null : cover;
     }
@@ -4371,9 +4378,10 @@
       };
       const isGoogleUserContent = /(?:^|\.)googleusercontent\.com$/i.test(extractThumbHost(thumbnailUrl));
       const isBrowserEnv = (typeof window === 'undefined' || !window.NocturneNative);
-      if (isBrowserEnv && isGoogleUserContent) {
-        return thumbnailUrl;
-      }
+      // A googleusercontent Drive thumbnail cannot be used directly by a
+      // browser <img> here. Chrome may block it with ORB. Keep the track
+      // without a cover until an authenticated data URL is available.
+      if (isBrowserEnv && isGoogleUserContent) return null;
       if (!googleThumbnail._negCache) {
         googleThumbnail._negCache = (typeof Map === 'function') ? new Map() : Object.create(null);
       }
@@ -4726,6 +4734,14 @@
     let standbyAudio = $('preload-audio');
     const state = { tracks: [], currentId: null, selectedArtistEntry: null, isPlaybackLoading: false, albumCovers: (() => { try { const raw = typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-album-covers'); if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) return new Map(parsed); if (parsed && typeof parsed === 'object') return new Map(Object.entries(parsed)); } } catch (e) { console.warn('Could not load cached album covers:', e); } return new Map(); })(), artistPortraits: (() => { try { const raw = typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-artist-portraits'); if (raw) { const parsed = JSON.parse(raw); if (Array.isArray(parsed)) return new Map(parsed); if (parsed && typeof parsed === 'object') return new Map(Object.entries(parsed)); } } catch (e) {} return new Map(); })(), queue: [], lyricsAutoScrollSuspended: false, filter: 'all', artist: '*', album: '*', groupBy: 'none', query: '', sortAsc: true, collectionSort: 'artist', collectionAscending: true, activeView: 'home', viewScroll: {}, focusOnly: false, recentMode: 'played', favoritesOnly: false, favoritesTier: 'all', trackRatings: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('nocturne-track-ratings') || '{}')) || {}, trackAnnotations: (typeof localStorage !== 'undefined' && JSON.parse(localStorage.getItem('nocturne-track-annotations') || '{}')) || {}, trackScope: null, currentCollectionEntry: null, playbackContext: null, shuffle: false, repeat: 0, autoplay: true, queueTrackIds: [], expandedVersions: new Set(), sleepTimer: null, sleepFadeTimer: null, sleepFadeInterval: null, sleepCountdownInterval: null, sleepOriginalVolume: null, sleepOriginalGain: null, sleepDeadline: 0, sleepAtTrackEnd: false, lastSessionSaveTime: 0, pendingResumePosition: null, favorites: new Set(), recentHistory: [], historyRestoreGeneration: 0, historyClearedAt: 0, objectUrls: new Set(), googleToken: null, googleExpiresAt: 0, msal: null, msAccount: null, microsoftAccessToken: null, dsdOutputRate: 44100, dsdOutputDepth: 16, crossfadeSeconds: 0, crossfadeUntil: 0, crossfadeSecondsBeforeOff: 0, crossfadeCurve: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-crossfade-curve')) || 'equal-power', context: null, analyser: null, sourceNode: null, filters: [], preamp: null, directGain: null, directAnalyser: null, limiter: null, preLimiterAnalyser: null, limiterMode: 'transparent', roomAcousticProfile: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-room-acoustics-profile')) || 'bypass', roomAcousticWet: (typeof localStorage !== 'undefined' && Number(localStorage.getItem('nocturne-room-acoustics-wet'))) || 0.2, roomAcousticNodes: null, subBassPunchProfile: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-sub-bass-punch')) || 'off', subBassPunchIntensity: (typeof localStorage !== 'undefined' && parseFloat(localStorage.getItem('nocturne-sub-bass-intensity'))) || 1.0, subBassPunchNodes: null, tubeEmulationProfile: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-tube-emulation')) || 'off', tubeEmulationNodes: null, dsdUltrasonicFilter: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-dsd-ultrasonic-filter')) || 'bypass', dsdUltrasonicNodes: null, subBassPhaseProfile: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-sub-bass-phase')) || 'bypass', activeAnalyser: null, panner: null, stereoBalance: 0, crossfeed: 0, crossfeedLast: 0.3, crossfeedPreset: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-crossfeed-preset')) || 'bauer', crossfeedNodes: null, toneBass: 0, toneTreble: 0, toneNodes: null, bands: [], bandSerial: 0, preloadTrackId: null, preloadReadyUrl: null, preloadBusyId: null, preloadGeneration: 0, preloadDsdSliceTrackId: null, preloadDsdSliceWorker: null, playGeneration: 0, autoCrossfadeGeneration: 0, lyrics: [], lyricIndex: -1, errorSkipCount: 0, dsdWorker: null, dsdUrl: null, dsdBlob: null, dsdTrackId: null, db: null, isSeeking: false, roonRadio: true, replayGainEnabled: false, replayGainMode: 'track', replayGainPreamp: 0, replayGainMultiplier: 1, currentReplayGainResult: null, loudnessStandard: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-loudness-standard')) || 'audiophile-album', loudnessAutoGuard: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-loudness-guard')) !== 'false', waveformPeaks: null, waveformTrackId: null, waveformDecoding: false, ambientMasterGain: null, ambientRainGain: null, ambientCampfireGain: null, ambientRainEnabled: false, ambientRainVolume: 40, ambientCampfireEnabled: false, ambientCampfireVolume: 30, ambientRainLfo: null, ambientNodes: null, ambientBuffers: null, activeZoneId: 'zone_dsp', zones: (typeof library !== 'undefined' && library && typeof library.createZoneModel === 'function') ? library.createZoneModel() : [{ id: 'zone_dsp', name: 'Phòng nghe Audiophile (PWA DSP)', isBitPerfect: false }, { id: 'zone_direct', name: 'Ngõ ra Trực tiếp (Bit-Perfect Direct)', isBitPerfect: true }], roonWs: null, roonWsStatus: 'disconnected', roonCoreEndpoint: '', roonZones: [], activeFocus: 'all', isFullscreen: false, autoEqProfile: 'none', phaseInvert: false, activeSmartPlaylist: null, activeSmartPlaylistKey: null, visualizerTheme: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-visualizer-theme')) || 'cyber', visualizerMode: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-visualizer-mode')) || 'spectrum', visualizerStrobeEnabled: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-visualizer-strobe')) !== 'false', stageAuraPreset: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-stage-aura-preset')) || 'club-laser', waveformHoverFraction: null, fullscreenWaveformHoverFraction: null, ambientStageMode: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-ambient-stage-mode')) || 'reactive', leftAnalyser: null, rightAnalyser: null, lyricsOffset: 0, fullscreenViewMode: 'art', fullscreenStageMode: 'radar', thermalBallistics: null, prevVisualizerBins: null, bpmEnergyHistory: [], trackBpmInfo: null, contextualPreset: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-contextual-preset')) || 'auto', contextualRecommendation: null, networkProfile: null, networkSpeedSamples: [], lookaheadPipelineReport: null, miniHudHoverFraction: null, vuGravityState: null, fiioDapMode: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-fiio-dap-mode') !== null) ? (localStorage.getItem('nocturne-fiio-dap-mode') === 'true') : (typeof window !== 'undefined' && Boolean(window.isNativeAndroid || window.NocturneNative)), bitPerfectEnabled: (typeof localStorage !== 'undefined' && localStorage.getItem('nocturne-bitperfect-enabled') === 'true') || false, isNativeBitPerfectPlaying: false, isNativeBitPerfectPaused: false, androidAudioDeviceName: '', zeroAllocScratchpad: (typeof library !== 'undefined' && library && typeof library.createZeroAllocFrameScratchpad === 'function') ? library.createZeroAllocFrameScratchpad(128) : null, lyricsPreloadLifecycle: (typeof library !== 'undefined' && library && typeof library.createPreloadLifecycleController === 'function') ? library.createPreloadLifecycleController({ delayMs: 3000 }) : null };
 
+    // Migrate any old catalog cache that stored an unusable Drive thumbnail
+    // URL. Keeping it in memory would render an <img> that Chrome blocks with
+    // ORB before the metadata queue has a chance to replace it.
+    if (state.albumCovers && typeof state.albumCovers.forEach === 'function') {
+      const unsafeKeys = [];
+      state.albumCovers.forEach((value, key) => { if (isBrowserExternalCoverUrl(value)) unsafeKeys.push(key); });
+      unsafeKeys.forEach(key => state.albumCovers.delete(key));
+    }
     const crossTabCacheSync = (typeof library.createCrossTabCacheSync === 'function')
       ? library.createCrossTabCacheSync({ channelName: 'nocturne-cache-sync-v1', schemaVersion: 1 })
       : null;
@@ -4742,11 +4758,11 @@
         if (Array.isArray(parsed)) {
           for (let i = 0; i < parsed.length; i++) {
             const pair = parsed[i];
-            if (Array.isArray(pair) && pair.length >= 2 && pair[0] && typeof pair[1] === 'string' && pair[1] && pair[1] !== '♫') next.set(String(pair[0]), pair[1]);
+            if (Array.isArray(pair) && pair.length >= 2 && pair[0] && typeof pair[1] === 'string' && pair[1] && pair[1] !== '♫' && !isBrowserExternalCoverUrl(pair[1])) next.set(String(pair[0]), pair[1]);
           }
         } else if (parsed && typeof parsed === 'object') {
           Object.keys(parsed).forEach(key => {
-            if (key && typeof parsed[key] === 'string' && parsed[key] && parsed[key] !== '♫') next.set(String(key), parsed[key]);
+            if (key && typeof parsed[key] === 'string' && parsed[key] && parsed[key] !== '♫' && !isBrowserExternalCoverUrl(parsed[key])) next.set(String(key), parsed[key]);
           });
         }
       } catch (_) {}
@@ -9530,6 +9546,7 @@
           }
           for (const entry of usable) {
             if (!entry || !entry.id) continue;
+            if (typeof isBrowserExternalCoverUrl === 'function' && isBrowserExternalCoverUrl(entry.cover)) entry.cover = null;
             const existing = existingById.get(entry.id);
             if (existing) {
               if (existing.source === 'onedrive' && !existing.metadataLoaded && !entry.metadataLoaded) { existing.title = entry.title; existing.artist = entry.artist; existing.album = entry.album; existing.duration = entry.duration; }
@@ -22656,7 +22673,11 @@
         } catch (_) { resp = null; }
       }
       if (!resp) {
-        return (imageUrl && isBrowserEnv && isGoogleUserContent) ? imageUrl : null;
+        // Chrome blocks Drive's googleusercontent thumbnail responses in an
+        // <img> with ORB. Never return that URL as a cover fallback. A missing
+        // cover is safe and lets the metadata queue retry without a browser
+        // network error.
+        return null;
       }
       const dataUrl = await cloudImageDataUrl(await resp.blob());
       if (!dataUrl) return null;
