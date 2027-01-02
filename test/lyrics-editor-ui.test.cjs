@@ -444,6 +444,39 @@ test('Lyric Syncer V2: Modal DOM structure and playback rate options', () => {
   assert.equal(modal.classList.contains('hidden'), true, 'Modal should be hidden after closeEditor');
 });
 
+test('UPG-17: editor shows [length:] mismatch and normalizes it from the real AudioBuffer duration', () => {
+  globalThis.audio = {
+    currentTime: 0,
+    duration: 184,
+    paused: true,
+    playbackRate: 1,
+    play: async () => {},
+    pause: () => {}
+  };
+
+  LyricsEditorUI.openEditor(
+    { id: 'upg17-duration', title: 'Duration Demo', artist: 'QA' },
+    { lyricsText: '[length:03:00]\n[00:01.00]One line' }
+  );
+
+  const modal = mockDocument.getElementById('lyrics-editor-modal');
+  const warning = modal.querySelector('#lyrics-editor-duration-warning');
+  const warningText = modal.querySelector('#lyrics-editor-duration-warning-text');
+  const normalizeBtn = modal.querySelector('#lyrics-editor-duration-normalize-btn');
+  assert.equal(warning.dataset.status, 'mismatch');
+  assert.equal(warning.hidden, false);
+  assert.equal(normalizeBtn.hidden, false);
+  assert.match(warningText.textContent, /ngắn hơn AudioBuffer/);
+
+  normalizeBtn.click();
+  assert.equal(LyricsEditorUI.editorState.metadata.length, '03:04.00');
+  assert.equal(warning.dataset.status, 'aligned');
+  assert.equal(normalizeBtn.hidden, true);
+
+  LyricsEditorUI.closeEditor();
+  delete globalThis.audio;
+});
+
 test('Lyric Syncer V2: Anomaly warnings (amber badge for gap > 5s, red badge for overlap)', () => {
   const track = { id: 'test_anomaly', title: 'Test Song', artist: 'Artist' };
   const anomalyLines = [

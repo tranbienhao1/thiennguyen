@@ -105,6 +105,91 @@
     return (min * 60 + sec) * 1000 + ms;
   }
 
+  const DEFAULT_DURATION_WARNING_TOLERANCE_MS = 500;
+
+  function formatLrcDuration(ms) {
+    const safeMs = Math.max(0, Math.round(Number(ms) || 0));
+    const minutes = Math.floor(safeMs / 60000);
+    const seconds = Math.floor((safeMs % 60000) / 1000);
+    const hundredths = Math.floor((safeMs % 1000) / 10);
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`;
+  }
+
+  function parseLrcLengthMs(metadata) {
+    if (!metadata || metadata.length === undefined || metadata.length === null || metadata.length === '') return 0;
+    const raw = metadata.length;
+    if (typeof raw === 'number' && Number.isFinite(raw)) return Math.max(0, Math.round(raw));
+    const value = String(raw).trim();
+    if (!value) return 0;
+    if (/^\d+(?:\.\d+)?$/.test(value)) {
+      return Math.max(0, Math.round(Number(value) * 1000));
+    }
+    const parsed = parseTimestampToMs(value);
+    return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
+  }
+
+  function evaluateLyricsDurationAlignment(metadata, audioDurationMs, options = {}) {
+    const lrcLengthMs = parseLrcLengthMs(metadata);
+    const audioMs = Number(audioDurationMs);
+    const hasAudioDuration = Number.isFinite(audioMs) && audioMs > 0;
+    const toleranceMs = Math.max(0, Number(options.toleranceMs) || DEFAULT_DURATION_WARNING_TOLERANCE_MS);
+
+    if (!lrcLengthMs) {
+      return {
+        status: 'missing',
+        lrcLengthMs: 0,
+        audioDurationMs: hasAudioDuration ? Math.round(audioMs) : 0,
+        deltaMs: 0,
+        absoluteDeltaMs: 0,
+        toleranceMs,
+        shouldWarn: false,
+        message: 'Chưa có thẻ [length:] để đối chiếu thời lượng.'
+      };
+    }
+    if (!hasAudioDuration) {
+      return {
+        status: 'unknown',
+        lrcLengthMs,
+        audioDurationMs: 0,
+        deltaMs: 0,
+        absoluteDeltaMs: 0,
+        toleranceMs,
+        shouldWarn: false,
+        message: 'Chưa đọc được thời lượng AudioBuffer.'
+      };
+    }
+
+    const normalizedAudioMs = Math.round(audioMs);
+    const deltaMs = lrcLengthMs - normalizedAudioMs;
+    const absoluteDeltaMs = Math.abs(deltaMs);
+    const shouldWarn = absoluteDeltaMs > toleranceMs;
+    const direction = deltaMs < 0 ? 'ngắn hơn' : 'dài hơn';
+    const deltaText = `${(absoluteDeltaMs / 1000).toFixed(2)}s (${absoluteDeltaMs}ms)`;
+    return {
+      status: shouldWarn ? 'mismatch' : 'aligned',
+      lrcLengthMs,
+      audioDurationMs: normalizedAudioMs,
+      deltaMs,
+      absoluteDeltaMs,
+      toleranceMs,
+      shouldWarn,
+      message: shouldWarn
+        ? `[length:] ${direction} AudioBuffer ${deltaText} · LRC ${formatLrcDuration(lrcLengthMs)} / Audio ${formatLrcDuration(normalizedAudioMs)}`
+        : `Thời lượng lời khớp AudioBuffer · ${formatLrcDuration(normalizedAudioMs)}`
+    };
+  }
+
+  function normalizeLyricsDurationMetadata(metadata, audioDurationMs) {
+    const next = { ...(metadata || {}) };
+    const audioMs = Number(audioDurationMs);
+    if (Number.isFinite(audioMs) && audioMs > 0) {
+      const normalizedMs = Math.round(audioMs);
+      next.length = formatLrcDuration(normalizedMs);
+      next.duration_ms = normalizedMs;
+    }
+    return next;
+  }
+
   function getAudioElement() {
     if (typeof window === 'undefined') return null;
     if (window.state && window.state.activeDeck && window.state.activeDeck.element) {
@@ -299,6 +384,7 @@
     if (metadata.artist) out.push(`[ar:${metadata.artist}]`);
     if (metadata.album) out.push(`[al:${metadata.album}]`);
     if (metadata.by) out.push(`[by:${metadata.by}]`);
+    if (metadata.length) out.push(`[length:${metadata.length}]`);
     if (metadata.offset) out.push(`[offset:${metadata.offset}]`);
 
     lines.forEach(line => {
@@ -670,6 +756,12 @@
         <!-- Lines Container -->
         <div id="lyrics-editor-lines" class="flex-1 overflow-y-auto p-4 space-y-1.5 select-none focus:outline-none" tabindex="0"></div>
 
+        <!-- LRC length versus real AudioBuffer duration -->
+        <div id="lyrics-editor-duration-warning" class="hidden items-center justify-between gap-3 border-t border-amber-400/20 bg-amber-950/20 px-5 py-2.5 text-[11px]" role="status" aria-live="polite" hidden>
+          <span id="lyrics-editor-duration-warning-text" class="min-w-0 text-amber-200">Đang đối chiếu thời lượng lời với AudioBuffer...</span>
+          <button id="lyrics-editor-duration-normalize-btn" type="button" class="hidden shrink-0 rounded-lg border border-cyan-400/40 bg-cyan-500/15 px-2.5 py-1.5 font-semibold text-cyan-100 hover:bg-cyan-500/25 transition" hidden>Chuẩn hóa theo AudioBuffer</button>
+        </div>
+
         <!-- PoW SHA-256 Live Batch Progress & Instant Abort Bar (UPG-09) -->
         <div id="lyrics-editor-pow-panel" class="hidden flex-col gap-2 px-5 py-2.5 border-t border-emerald-500/20 bg-emerald-950/20 text-xs" role="status" aria-live="polite">
           <div class="flex items-center justify-between gap-3">
@@ -747,6 +839,9 @@
 
     const addLineBtn = modal.querySelector('#lyrics-editor-add-line-btn');
     if (addLineBtn) addLineBtn.addEventListener('click', editorAddLine);
+
+    const normalizeDurationBtn = modal.querySelector('#lyrics-editor-duration-normalize-btn');
+    if (normalizeDurationBtn) normalizeDurationBtn.addEventListener('click', normalizeEditorDuration);
 
     const saveBtn = modal.querySelector('#lyrics-editor-save-btn');
     if (saveBtn) saveBtn.addEventListener('click', editorSaveToDevice);
@@ -1106,6 +1201,7 @@
       if (timeDisplay) {
         timeDisplay.textContent = `${formatMs(curMs)} / ${formatMs(durMs)}`;
       }
+      updateEditorDurationWarning(durMs);
 
       // Update active playing line highlight
       if (editorState.lines && editorState.lines.length > 0) {
@@ -1142,6 +1238,54 @@
       clearInterval(editorState.activeInterval);
       editorState.activeInterval = null;
     }
+  }
+
+  function updateEditorDurationWarning(audioDurationMs = getPlayerDurationMs()) {
+    if (typeof document === 'undefined') return null;
+    const warning = document.getElementById('lyrics-editor-duration-warning');
+    const text = document.getElementById('lyrics-editor-duration-warning-text');
+    const normalizeBtn = document.getElementById('lyrics-editor-duration-normalize-btn');
+    if (!warning || !text) return null;
+
+    const result = evaluateLyricsDurationAlignment(editorState.metadata, audioDurationMs);
+    warning.dataset.status = result.status;
+    text.textContent = result.message;
+    const visible = result.status !== 'missing';
+    warning.hidden = !visible;
+    if (warning.classList && typeof warning.classList.toggle === 'function') {
+      warning.classList.toggle('hidden', !visible);
+      warning.classList.toggle('flex', visible);
+      warning.classList.toggle('border-amber-400/20', result.shouldWarn);
+      warning.classList.toggle('bg-amber-950/20', result.shouldWarn);
+      warning.classList.toggle('border-emerald-400/20', !result.shouldWarn && result.status === 'aligned');
+      warning.classList.toggle('bg-emerald-950/20', !result.shouldWarn && result.status === 'aligned');
+    }
+    if (normalizeBtn) {
+      normalizeBtn.hidden = !result.shouldWarn;
+      if (normalizeBtn.classList && typeof normalizeBtn.classList.toggle === 'function') {
+        normalizeBtn.classList.toggle('hidden', !result.shouldWarn);
+      }
+      normalizeBtn.disabled = !Number.isFinite(Number(result.audioDurationMs)) || result.audioDurationMs <= 0;
+    }
+    return result;
+  }
+
+  function normalizeEditorDuration() {
+    const playerDurationMs = getPlayerDurationMs();
+    const fallbackDurationMs = Number(editorState.metadata && editorState.metadata.duration_ms) > 0
+      ? Number(editorState.metadata.duration_ms)
+      : Number(editorState.track && editorState.track.duration) > 0
+        ? Number(editorState.track.duration) * 1000
+        : 0;
+    const audioDurationMs = playerDurationMs > 0 ? playerDurationMs : fallbackDurationMs;
+    if (!(audioDurationMs > 0)) {
+      showToast('Chưa đọc được thời lượng AudioBuffer để chuẩn hóa.');
+      return null;
+    }
+    editorState.metadata = normalizeLyricsDurationMetadata(editorState.metadata, audioDurationMs);
+    const result = updateEditorDurationWarning(audioDurationMs);
+    showToast('Đã chuẩn hóa [length:] theo thời lượng AudioBuffer.');
+    return result;
   }
 
   // --- Syncer Action Button Implementations ---
@@ -1502,6 +1646,7 @@
     const album = editorState.track.album || '';
 
     editorState.metadata = {
+      ...(options.metadata && typeof options.metadata === 'object' ? options.metadata : {}),
       title,
       artist,
       album,
@@ -1519,8 +1664,14 @@
 
     // Load initial lines
     let rawLines = options.lines;
+    let parsedLrcMetadata = null;
     if (!rawLines && options.lyricsText) {
-      rawLines = parseLrcInternal(options.lyricsText).lines;
+      const parsed = parseLrcInternal(options.lyricsText);
+      parsedLrcMetadata = parsed.metadata || null;
+      rawLines = parsed.lines;
+    }
+    if (parsedLrcMetadata && parsedLrcMetadata.length) {
+      editorState.metadata.length = parsedLrcMetadata.length;
     }
     if (!rawLines && typeof localStorage !== 'undefined' && editorState.track.id) {
       const cached = localStorage.getItem(`nocturne-lyrics-${editorState.track.id}`);
@@ -1555,6 +1706,7 @@
     }
 
     renderEditorLinesList();
+    updateEditorDurationWarning(getPlayerDurationMs() || editorState.metadata.duration_ms);
     setupKeyboardShortcuts();
     startEditorSyncLoop();
     updatePlayButtonState();
@@ -2007,6 +2159,12 @@
     formatMs,
     formatSec,
     parseTimestampToMs,
+    formatLrcDuration,
+    parseLrcLengthMs,
+    evaluateLyricsDurationAlignment,
+    normalizeLyricsDurationMetadata,
+    updateEditorDurationWarning,
+    normalizeEditorDuration,
     init,
 
     // Factory method for DI/Testing
