@@ -150,4 +150,3 @@ test.describe('public web real-browser smoke', () => {
     expect(evidence.pageErrors, 'offline pageerror').toEqual([]);
   });
 });
-
