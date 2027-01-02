@@ -30282,6 +30282,52 @@
   const EQ_SCRATCH_B2 = new Float64Array(EQ_CASCADE_SCRATCH_MAX_BANDS);
   const EQ_SCRATCH_A1 = new Float64Array(EQ_CASCADE_SCRATCH_MAX_BANDS);
   const EQ_SCRATCH_A2 = new Float64Array(EQ_CASCADE_SCRATCH_MAX_BANDS);
+  const EQ_FREQUENCY_GRID_CACHE_MAX_ENTRIES = 8;
+  const EQ_FREQUENCY_GRID_CACHE = new Map();
+
+  function getParametricEqFrequencyGrid(sampleRate, pointCount, minFreqHz, maxFreqHz) {
+    const key = `${sampleRate}|${pointCount}|${minFreqHz}|${maxFreqHz}`;
+    const cached = EQ_FREQUENCY_GRID_CACHE.get(key);
+    if (cached) {
+      // LRU refresh keeps the hot sample-rate/grid combinations resident.
+      EQ_FREQUENCY_GRID_CACHE.delete(key);
+      EQ_FREQUENCY_GRID_CACHE.set(key, cached);
+      return { grid: cached, cacheHit: true };
+    }
+
+    const frequenciesHz = new Float64Array(pointCount);
+    const cosW = new Float64Array(pointCount);
+    const sinW = new Float64Array(pointCount);
+    const cos2W = new Float64Array(pointCount);
+    const sin2W = new Float64Array(pointCount);
+    const logRatio = Math.log(maxFreqHz / minFreqHz);
+    const invSpan = pointCount > 1 ? 1 / (pointCount - 1) : 0;
+    const twoPiOverFs = (2 * Math.PI) / sampleRate;
+
+    for (let i = 0; i < pointCount; i++) {
+      const frequency = pointCount > 1
+        ? minFreqHz * Math.exp(logRatio * (i * invSpan))
+        : minFreqHz;
+      frequenciesHz[i] = frequency;
+      const w = frequency * twoPiOverFs;
+      const c1 = Math.cos(w);
+      const s1 = Math.sin(w);
+      cosW[i] = c1;
+      sinW[i] = s1;
+      cos2W[i] = 2 * c1 * c1 - 1;
+      sin2W[i] = 2 * s1 * c1;
+    }
+    frequenciesHz[0] = minFreqHz;
+    if (pointCount > 1) frequenciesHz[pointCount - 1] = maxFreqHz;
+
+    const grid = { frequenciesHz, cosW, sinW, cos2W, sin2W };
+    EQ_FREQUENCY_GRID_CACHE.set(key, grid);
+    while (EQ_FREQUENCY_GRID_CACHE.size > EQ_FREQUENCY_GRID_CACHE_MAX_ENTRIES) {
+      const oldestKey = EQ_FREQUENCY_GRID_CACHE.keys().next().value;
+      EQ_FREQUENCY_GRID_CACHE.delete(oldestKey);
+    }
+    return { grid, cacheHit: false };
+  }
 
   function normalizeCookbookSampleRate(sampleRate) {
     const parsed = Number(sampleRate);
@@ -30505,6 +30551,8 @@
     const frequenciesHz = resolveReusableFloat32Slice(outBuffers ? outBuffers.frequenciesHz : null, pointCount);
     const magnitudeDb = resolveReusableFloat32Slice(outBuffers ? outBuffers.magnitudeDb : null, pointCount);
     const phaseDeg = resolveReusableFloat32Slice(outBuffers ? outBuffers.phaseDeg : null, pointCount);
+    let frequencyGrid = null;
+    let frequencyGridCacheHit = false;
 
     if (customFreqs) {
       for (let i = 0; i < pointCount; i++) {
@@ -30517,18 +30565,10 @@
       const rawMax = opts.maxFreqHz !== undefined ? Number(opts.maxFreqHz) : 20000;
       const clampedMax = Math.min(Number.isFinite(rawMax) && rawMax > 0 ? rawMax : 20000, maxSafeFreqHz);
       const maxFreqHz = Math.max(minFreqHz, clampedMax);
-
-      if (pointCount === 1 || maxFreqHz <= minFreqHz) {
-        frequenciesHz.fill(minFreqHz);
-      } else {
-        const logRatio = Math.log(maxFreqHz / minFreqHz);
-        const invSpan = 1 / (pointCount - 1);
-        for (let i = 0; i < pointCount; i++) {
-          frequenciesHz[i] = minFreqHz * Math.exp(logRatio * (i * invSpan));
-        }
-        frequenciesHz[0] = minFreqHz;
-        frequenciesHz[pointCount - 1] = maxFreqHz;
-      }
+      const cachedGrid = getParametricEqFrequencyGrid(sampleRate, pointCount, minFreqHz, maxFreqHz);
+      frequencyGrid = cachedGrid.grid;
+      frequencyGridCacheHit = cachedGrid.cacheHit;
+      frequenciesHz.set(frequencyGrid.frequenciesHz);
     }
 
     // Compile active biquad stages into scratch arrays (falls back to dynamic TypedArrays only if > 128 bands)
@@ -30578,6 +30618,7 @@
       flatResult.sampleRate = sampleRate;
       flatResult.pointCount = pointCount;
       flatResult.activeBandCount = 0;
+      flatResult.frequencyGridCacheHit = frequencyGridCacheHit;
       return flatResult;
     }
 
@@ -30588,10 +30629,10 @@
 
     for (let i = 0; i < pointCount; i++) {
       const w = frequenciesHz[i] * twoPiOverFs;
-      const c1 = Math.cos(w);
-      const s1 = Math.sin(w);
-      const c2 = 2 * c1 * c1 - 1;
-      const s2 = 2 * s1 * c1;
+      const c1 = frequencyGrid ? frequencyGrid.cosW[i] : Math.cos(w);
+      const s1 = frequencyGrid ? frequencyGrid.sinW[i] : Math.sin(w);
+      const c2 = frequencyGrid ? frequencyGrid.cos2W[i] : (2 * c1 * c1 - 1);
+      const s2 = frequencyGrid ? frequencyGrid.sin2W[i] : (2 * s1 * c1);
 
       let hRe = 1.0;
       let hIm = 0.0;
@@ -30650,6 +30691,7 @@
     result.sampleRate = sampleRate;
     result.pointCount = pointCount;
     result.activeBandCount = activeBandCount;
+    result.frequencyGridCacheHit = frequencyGridCacheHit;
     return result;
   }
 
