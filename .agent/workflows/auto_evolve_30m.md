@@ -77,6 +77,19 @@ Trước khi được phép commit bất kỳ thay đổi nào, bắt buộc ch�
   - Xóa sạch mọi file test tạm (`/tmp/test_thiennguyen_verify.js`) để `git status` chỉ chứa đúng các file chính thức của dự án.
   - **Cơ chế Tự Phục Hồi (Self-Rollback):** Nếu bất kỳ tầng nào thất bại và sau 2 lần tự sửa vẫn chưa đạt 100% PASS, lập tức chạy `git checkout -- .` để khôi phục trạng thái ổn định trước đó, ghi nhận nguyên nhân vào `.agent/ANTIGRAVITY_STATE.json` và chuyển sang mục tiêu tiếp theo.
 
+### BƯỚC 3A: PLAYWRIGHT BẮT BUỘC SAU MỖI LẦN CẬP NHẬT
+Sau khi ứng dụng được nâng cấp, không được ghi nhận chu kỳ là `DONE` nếu chưa chạy bộ E2E Playwright trên bản public. Bộ test phải dùng Chrome thật, không mock backend, lắng nghe `console.error`, `pageerror`, request thất bại và HTTP `>=400` không thuộc nhóm metadata tùy chọn đã được ghi riêng trong evidence.
+
+```powershell
+Set-Location e2e/playwright
+$env:NOCTURNE_STORAGE_STATE = (Resolve-Path .auth/drive.json).Path
+$env:NOCTURNE_PLAY_EVERY_FILE = '1'
+$env:NOCTURNE_HEADFUL = '1'
+npx playwright test -c playwright.config.cjs
+```
+
+Chu kỳ chỉ được đánh dấu xanh khi cả desktop và mobile hoàn tất. Luồng Google Drive phải đối chiếu toàn bộ danh mục thật trong IndexedDB với toàn bộ hàng virtualized sau khi mở tất cả nhóm phiên bản, sau đó bấm phát từng file và xác nhận hàng đang phát cùng `audio.src`. Nếu chưa có `.auth/drive.json` hoặc token hết hạn, chu kỳ phải ghi `BLOCKED` kèm nguyên nhân, tuyệt đối không chuyển thành `PASS` giả. Các biến `NOCTURNE_PLAY_START_INDEX` và `NOCTURNE_PLAY_COUNT` chỉ dùng để tiếp tục một lượt đã dừng, không được dùng để thay thế lượt kiểm tra đủ 100%.
+
 ### BƯỚC 4: CẬP NHẬT TRẠNG THÁI & ĐẨY CODE LÊN GITHUB (`COMMIT & PUSH`)
 1. Cập nhật file `.agent/ANTIGRAVITY_STATE.json` (ghi lại `lastRunTimestamp`, `lastPhase`, mô tả công việc vừa hoàn thành vào `completedTasks`, và bổ sung ít nhất 2 ý tưởng mới vừa phát hiện trong lúc đọc code vào `pendingQueue` để hàng đợi không bao giờ cạn).
 2. Thực thi:
@@ -108,3 +121,4 @@ Thực thi vòng lặp **Nối Đuôi Liên Hoàn + Schedule Mỗi 30 Phút** th
 3. **Kiểm chứng 3 tầng (Bắt buộc):** (1) Kiểm tra cân bằng thẻ HTML & `node --check` đạt 0 lỗi; (2) Chạy script Node.js `/tmp/test_verify.js` kiểm thử các điều kiện biên của phần vừa sửa; (3) Kiểm tra không hỏng tính năng cũ rồi xóa file test tạm. Nếu lỗi sau 2 lần sửa, chạy `git checkout -- .`.
 4. **Commit & Push:** Cập nhật `.agent/ANTIGRAVITY_STATE.json` (thêm ít nhất 2 mục tiêu mới vào hàng đợi), chạy `git add -A && git commit -m "auto(<pha>): <mô tả> [verified]" && git push origin HEAD`.
 5. **Nối đuôi tức thì:** Ngay sau khi push xong, KHÔNG DỪNG LẠI hỏi người dùng mà lập tức lấy nhiệm vụ kế tiếp trong `.agent/ANTIGRAVITY_STATE.json` và lặp lại Bước 1->4 cho đến hết phiên, để nhịp Schedule 30 phút tiếp theo nối đuôi liền mạch.
+
