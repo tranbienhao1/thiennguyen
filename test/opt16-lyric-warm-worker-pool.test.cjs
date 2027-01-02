@@ -140,4 +140,3 @@ test('OPT-16 abort and dispose terminate a busy warm Worker without leaving it r
   assert.equal(env.createdWorkers[0].terminated, true);
   runner.dispose('opt16_test_cleanup');
 });
-
