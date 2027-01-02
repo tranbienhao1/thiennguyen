@@ -1271,6 +1271,10 @@
     const lib = getNocturneLibrary();
     if (lib && typeof lib.createPowProgressController === 'function') {
       editorState.powController = lib.createPowProgressController({
+        // Keep one short-lived worker warm across consecutive lyric contributions.
+        // It is evicted automatically after a brief idle period and is terminated on cancel/close.
+        warmPool: true,
+        warmPoolIdleMs: 3000,
         onUpdate(snapshot) {
           renderPowProgressUI(snapshot);
         }

@@ -20029,8 +20029,14 @@
       terminatedRuns: 0,
       revokedBlobUrls: 0,
       lastMode: 'idle',
-      lastWorkerCount: 0
+      lastWorkerCount: 0,
+      warmPoolCreates: 0,
+      warmPoolHits: 0,
+      warmPoolReleases: 0,
+      warmPoolEvictions: 0
     };
+    let warmWorkerSlot = null;
+    let warmIdleTimer = null;
 
     function resolveWorkerEnv(callOpts) {
       const c = callOpts && typeof callOpts === 'object' ? callOpts : {};
@@ -20056,10 +20062,94 @@
       );
     }
 
+    function clearWarmIdleTimer() {
+      if (warmIdleTimer !== null) {
+        clearTimeout(warmIdleTimer);
+        warmIdleTimer = null;
+      }
+    }
+
+    function createWorkerInstance(callOpts) {
+      const { WorkerCtor, BlobCtor, UrlApi } = resolveWorkerEnv(callOpts);
+      let worker = null;
+      let blobUrl = null;
+      try {
+        const blob = new BlobCtor([LRCLIB_POW_INLINE_WORKER_SOURCE], { type: 'application/javascript' });
+        blobUrl = UrlApi.createObjectURL(blob);
+        try {
+          worker = new WorkerCtor(blobUrl);
+        } finally {
+          // Revoke immediately after instantiation. The Worker keeps its script alive.
+          if (blobUrl && typeof UrlApi.revokeObjectURL === 'function') {
+            try {
+              UrlApi.revokeObjectURL(blobUrl);
+              telemetry.revokedBlobUrls++;
+            } catch (_) {}
+          }
+        }
+      } catch (_) {
+        return null;
+      }
+      return worker;
+    }
+
+    function terminateWarmWorker(reason = 'warm_pool_terminated') {
+      clearWarmIdleTimer();
+      const slot = warmWorkerSlot;
+      warmWorkerSlot = null;
+      if (!slot || slot.closed) return;
+      slot.closed = true;
+      try {
+        if (typeof slot.worker.postMessage === 'function') slot.worker.postMessage({ type: 'abort' });
+      } catch (_) {}
+      try {
+        if (typeof slot.worker.terminate === 'function') slot.worker.terminate();
+      } catch (_) {}
+      if (reason === 'warm_pool_idle') telemetry.warmPoolEvictions++;
+    }
+
+    function scheduleWarmWorkerEviction() {
+      clearWarmIdleTimer();
+      if (!warmWorkerSlot || warmWorkerSlot.closed || warmWorkerSlot.busy) return;
+      const rawIdleMs = warmWorkerSlot.idleMs;
+      const idleMs = Number.isFinite(Number(rawIdleMs)) ? Math.max(0, Math.floor(Number(rawIdleMs))) : 3000;
+      if (idleMs <= 0) {
+        terminateWarmWorker('warm_pool_idle');
+        return;
+      }
+      warmIdleTimer = setTimeout(() => {
+        warmIdleTimer = null;
+        if (warmWorkerSlot && !warmWorkerSlot.busy) terminateWarmWorker('warm_pool_idle');
+      }, idleMs);
+    }
+
+    function acquireWarmWorker(callOpts) {
+      if (warmWorkerSlot && !warmWorkerSlot.closed && !warmWorkerSlot.busy) {
+        clearWarmIdleTimer();
+        warmWorkerSlot.busy = true;
+        telemetry.warmPoolHits++;
+        return warmWorkerSlot;
+      }
+      if (warmWorkerSlot && warmWorkerSlot.busy) return null;
+      const worker = createWorkerInstance(callOpts);
+      if (!worker) return null;
+      warmWorkerSlot = {
+        worker,
+        busy: true,
+        closed: false,
+        idleMs: callOpts && callOpts.warmPoolIdleMs
+      };
+      telemetry.warmPoolCreates++;
+      return warmWorkerSlot;
+    }
+
     function safeTerminateWorker(entry, reason) {
       if (!entry || entry.closed) return;
       entry.closed = true;
       activeWorkers.delete(entry);
+      if (typeof entry.detachWorkerListeners === 'function') {
+        try { entry.detachWorkerListeners(); } catch (_) {}
+      }
       try {
         if (typeof entry.worker.postMessage === 'function') {
           entry.worker.postMessage({ type: 'abort' });
@@ -20076,11 +20166,27 @@
       }
     }
 
+    function releaseWorkerEntry(entry) {
+      if (entry && entry.warmSlot && entry.warmSlot === warmWorkerSlot && !entry.warmSlot.closed) {
+        entry.closed = true;
+        activeWorkers.delete(entry);
+        if (typeof entry.detachWorkerListeners === 'function') {
+          try { entry.detachWorkerListeners(); } catch (_) {}
+        }
+        entry.warmSlot.busy = false;
+        telemetry.warmPoolReleases++;
+        scheduleWarmWorkerEviction();
+        return;
+      }
+      safeTerminateWorker(entry);
+    }
+
     function terminateAll(reason = 'LRCLIB PoW worker runner terminated') {
       const snapshot = Array.from(activeWorkers);
       for (let i = 0; i < snapshot.length; i++) {
         safeTerminateWorker(snapshot[i], reason);
       }
+      terminateWarmWorker(reason);
     }
 
     async function runFallback(resolvedPrefix, rawTargetHex, mergedOpts) {
@@ -20156,7 +20262,6 @@
         return runFallback(resolvedPrefix, rawTargetHex, mergedOpts);
       }
 
-      const { WorkerCtor, BlobCtor, UrlApi } = resolveWorkerEnv(mergedOpts);
       const separator = mergedOpts.separator !== undefined ? String(mergedOpts.separator) : '';
       const onProgress = typeof mergedOpts.onProgress === 'function' ? mergedOpts.onProgress : null;
       const workerBatchSize = mergedOpts.batchSize !== undefined
@@ -20164,22 +20269,14 @@
         : 1024;
 
       let worker = null;
-      let blobUrl = null;
-      try {
-        const blob = new BlobCtor([LRCLIB_POW_INLINE_WORKER_SOURCE], { type: 'application/javascript' });
-        blobUrl = UrlApi.createObjectURL(blob);
-        try {
-          worker = new WorkerCtor(blobUrl);
-        } finally {
-          // Revoke worker Blob URL immediately after instantiation to prevent Blob URL memory leaks!
-          if (blobUrl && typeof UrlApi.revokeObjectURL === 'function') {
-            try {
-              UrlApi.revokeObjectURL(blobUrl);
-              telemetry.revokedBlobUrls++;
-            } catch (_) {}
-          }
-        }
-      } catch (_) {
+      let warmSlot = null;
+      const shouldUseWarmWorker = mergedOpts.warmPool === true && workerCount === 1 && !mergedOpts._powWorkerIndex;
+      if (shouldUseWarmWorker) {
+        warmSlot = acquireWarmWorker(mergedOpts);
+        if (warmSlot) worker = warmSlot.worker;
+      }
+      if (!worker) worker = createWorkerInstance(mergedOpts);
+      if (!worker) {
         // CSP SecurityError or restricted WebView Worker instantiation failure -> seamless async fallback
         return runFallback(resolvedPrefix, rawTargetHex, mergedOpts);
       }
@@ -20192,7 +20289,9 @@
 
         const entry = {
           worker,
+          warmSlot,
           closed: false,
+          detachWorkerListeners: null,
           rejectWithAbort(abortErr) {
             if (settled) return;
             settled = true;
@@ -20206,8 +20305,7 @@
           if (settled) return;
           settled = true;
           detachAbort();
-          safeTerminateWorker(entry);
-          telemetry.terminatedRuns++;
+          safeTerminateWorker(entry, signal ? signal.reason : 'pow_aborted');
           reject(createLrclibAbortError(signal ? signal.reason : undefined));
         };
 
@@ -20263,7 +20361,7 @@
                 }
                 settled = true;
                 detachAbort();
-                safeTerminateWorker(entry);
+                releaseWorkerEntry(entry);
                 reject(cbErr);
                 return;
               }
@@ -20278,7 +20376,7 @@
           if (data.type === 'solved') {
             settled = true;
             detachAbort();
-            safeTerminateWorker(entry);
+            releaseWorkerEntry(entry);
             telemetry.workerRuns++;
             telemetry.lastMode = 'worker';
             const elapsedMs = Number.isFinite(Number(data.elapsedMs)) ? Number(data.elapsedMs) : Math.max(0, nowFn() - startedAt);
@@ -20302,7 +20400,7 @@
           if (data.type === 'error') {
             settled = true;
             detachAbort();
-            safeTerminateWorker(entry);
+            releaseWorkerEntry(entry);
             const err = new Error(data.message || 'LRCLIB PoW worker failed');
             if (data.code) err.code = data.code;
             reject(err);
@@ -20313,7 +20411,7 @@
           if (settled) return;
           settled = true;
           detachAbort();
-          safeTerminateWorker(entry);
+          safeTerminateWorker(entry, signal && signal.aborted ? signal.reason : undefined);
           if (signal && signal.aborted) {
             reject(createLrclibAbortError(signal.reason));
             return;
@@ -20329,9 +20427,19 @@
         if (typeof worker.addEventListener === 'function') {
           worker.addEventListener('message', handleMessage);
           worker.addEventListener('error', handleError);
+          entry.detachWorkerListeners = () => {
+            if (typeof worker.removeEventListener === 'function') {
+              worker.removeEventListener('message', handleMessage);
+              worker.removeEventListener('error', handleError);
+            }
+          };
         } else {
           worker.onmessage = handleMessage;
           worker.onerror = handleError;
+          entry.detachWorkerListeners = () => {
+            if (worker.onmessage === handleMessage) worker.onmessage = null;
+            if (worker.onerror === handleError) worker.onerror = null;
+          };
         }
 
         try {
@@ -20350,7 +20458,7 @@
           if (!settled) {
             settled = true;
             detachAbort();
-            safeTerminateWorker(entry);
+            releaseWorkerEntry(entry);
             runFallback(resolvedPrefix, rawTargetHex, mergedOpts).then(resolve, reject);
           }
         }
@@ -20601,6 +20709,8 @@
           Blob: opts.Blob,
           URL: opts.URL,
           workerCount: opts.workerCount,
+          warmPool: opts.warmPool,
+          warmPoolIdleMs: opts.warmPoolIdleMs,
           nowFn
         });
 
