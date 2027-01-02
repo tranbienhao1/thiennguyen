@@ -342,7 +342,33 @@
 
     if (opts && opts.applyOffset === true) {
       if (metadata.offset !== 0 && lines.length > 0) {
+        const originalStarts = lines.map(line => Number(line && line.start_ms) || 0);
         shiftLyrics(lines, metadata.offset);
+        if (metadata.offset < 0) {
+          // A large negative offset can clamp several early lines to 0ms.
+          // Keep those lines ordered at LRC's centisecond resolution instead
+          // of exporting a stack of indistinguishable [00:00.00] rows.
+          let previousStart = -Infinity;
+          for (let i = 0; i < lines.length; i++) {
+            const line = lines[i];
+            if (!line) continue;
+            const wasClamped = originalStarts[i] + metadata.offset < 0;
+            const minimumStart = Number.isFinite(previousStart) ? previousStart + 10 : 0;
+            if (wasClamped && line.start_ms < minimumStart) {
+              const delta = minimumStart - line.start_ms;
+              line.start_ms = minimumStart;
+              if (line.end_ms != null) line.end_ms = Math.max(line.start_ms, Math.round((line.end_ms || 0) + delta));
+              if (Array.isArray(line.words)) {
+                for (const word of line.words) {
+                  if (!word) continue;
+                  word.start_ms = Math.max(0, Math.round((word.start_ms || 0) + delta));
+                  if (word.end_ms != null) word.end_ms = Math.max(word.start_ms, Math.round((word.end_ms || 0) + delta));
+                }
+              }
+            }
+            previousStart = line.start_ms;
+          }
+        }
         lines.sort((a, b) => a.start_ms - b.start_ms);
       }
       return { metadata, lines, _offsetApplied: true };
@@ -372,7 +398,7 @@
     } else if (metadata.length) {
       output.push(`[length:${metadata.length}]`);
     }
-    if (metadata.offset && Number(metadata.offset) !== 0) {
+    if (metadata.offset && Number(metadata.offset) !== 0 && lyricsData._offsetApplied !== true) {
       output.push(`[offset:${metadata.offset}]`);
     }
 
