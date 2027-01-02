@@ -2593,6 +2593,17 @@
         <p class="mt-1 text-[10px] leading-4 text-zinc-400">Xóa danh mục Google Drive/OneDrive đã lưu trên trình duyệt để đồng bộ lại từ đầu. Không xóa file gốc, Client ID, lịch sử nghe hoặc yêu thích. Trang sẽ tải lại; nhạc nội bộ đã thêm trong phiên hiện tại cần chọn lại.</p>
         <button id="reset-cloud-catalog" type="button" class="mt-3 w-full rounded-lg border border-rose-300/30 px-3 py-2.5 text-xs font-medium text-rose-200 hover:bg-rose-300/10">Xóa danh mục Cloud đã lưu</button>
       </section>
+      <section id="session-vault-diagnostics-section" class="mt-4 rounded-2xl border border-violet-400/20 bg-violet-400/[.03] p-4">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-medium text-violet-100">Chẩn đoán phiên kết nối đa nguồn</h3>
+            <p class="mt-1 text-[10px] leading-4 text-zinc-400">Session Vault kiểm tra trạng thái đã lưu khi khởi động lạnh. Chỉ lưu trạng thái, thời hạn và gợi ý tài khoản, không lưu access token.</p>
+          </div>
+          <button id="refresh-session-vault-btn" type="button" class="shrink-0 rounded-lg border border-violet-400/30 bg-violet-500/10 px-2.5 py-1.5 text-[10px] font-medium text-violet-200 hover:bg-violet-500/20 transition">Làm mới</button>
+        </div>
+        <div id="session-vault-diagnostics-rows" class="mt-3 grid gap-2" role="table" aria-label="Trạng thái Session Vault" aria-live="polite"></div>
+        <p id="session-vault-diagnostics-updated" class="mt-2 text-[10px] text-zinc-500 font-mono">Đang đọc Session Vault…</p>
+      </section>
       <section id="storage-quota-section" class="mt-4 rounded-2xl border border-cyan-400/20 bg-cyan-400/[.03] p-4">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-medium text-cyan-100">Bộ nhớ lưu trữ &amp; Ngoại tuyến PWA</h3>
@@ -4757,6 +4768,122 @@
         }
       });
     }
+
+    const sessionVault = (typeof library !== 'undefined' && library && typeof library.createMultiProviderSessionVault === 'function')
+      ? library.createMultiProviderSessionVault(typeof localStorage !== 'undefined' ? localStorage : null)
+      : null;
+    state.sessionVault = sessionVault;
+    function readSessionVaultJson(key) {
+      try {
+        const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : null;
+      } catch (_) {
+        return null;
+      }
+    }
+    function recordSessionVaultSource(provider, patch) {
+      if (!sessionVault || !patch || !patch.lastStatus || patch.lastStatus === 'unconfigured') return;
+      try { sessionVault.recordSession(provider, patch); } catch (error) { console.warn('Could not update Session Vault:', error); }
+    }
+    function syncSessionVaultFromStorage() {
+      if (!sessionVault || typeof localStorage === 'undefined') return;
+      const googleToken = String(localStorage.getItem('nocturne-google-token') || '').trim();
+      const googleExpiresAt = Number(localStorage.getItem('nocturne-google-token-expires')) || null;
+      const googleAccount = readSessionVaultJson('nocturne-google-account-profile') || readSessionVaultJson('nocturne-google-account');
+      const googleWorkerSession = String(localStorage.getItem('nocturne-google-worker-session') || '').trim();
+      const googleConfig = typeof library.parseCloudConfig === 'function' ? library.parseCloudConfig(localStorage.getItem('nocturne-google')) : {};
+      if (googleToken || googleWorkerSession || googleConfig.clientId) {
+        recordSessionVaultSource('google', {
+          accessTokenPresent: Boolean(googleToken),
+          expiresAt: googleExpiresAt,
+          accountHint: googleAccount && (googleAccount.email || googleAccount.name || googleAccount.sub || googleAccount.id) || '',
+          lastStatus: googleToken ? 'connected' : 'configured',
+          refreshCapable: Boolean(googleWorkerSession || googleConfig.clientId)
+        });
+      }
+
+      const microsoftToken = String(localStorage.getItem('nocturne-microsoft-token') || '').trim();
+      const microsoftExpiresAt = Number(localStorage.getItem('nocturne-microsoft-token-expires')) || null;
+      const microsoftAccount = readSessionVaultJson('nocturne-microsoft-account');
+      const microsoftConfig = typeof library.parseCloudConfig === 'function' ? library.parseCloudConfig(localStorage.getItem('nocturne-microsoft')) : {};
+      if (microsoftToken || microsoftConfig.clientId) {
+        recordSessionVaultSource('microsoft', {
+          accessTokenPresent: Boolean(microsoftToken),
+          expiresAt: microsoftExpiresAt,
+          accountHint: microsoftAccount && (microsoftAccount.username || microsoftAccount.email || microsoftAccount.name || microsoftAccount.homeAccountId) || '',
+          lastStatus: microsoftToken ? 'connected' : 'configured',
+          refreshCapable: Boolean(microsoftConfig.clientId)
+        });
+      }
+
+      const subsonic = readSessionVaultJson('nocturne-subsonic-config');
+      if (subsonic && subsonic.endpoint) {
+        recordSessionVaultSource('subsonic', {
+          accessTokenPresent: Boolean(subsonic.user || subsonic.pass),
+          accountHint: subsonic.user || '',
+          lastStatus: (subsonic.user || subsonic.pass) ? 'configured' : 'endpoint_only'
+        });
+      }
+      const jellyfin = readSessionVaultJson('nocturne-jellyfin-config');
+      if (jellyfin && jellyfin.endpoint) {
+        recordSessionVaultSource('jellyfin', {
+          accessTokenPresent: Boolean(jellyfin.userId || jellyfin.token),
+          accountHint: jellyfin.userId || '',
+          lastStatus: (jellyfin.userId || jellyfin.token) ? 'configured' : 'endpoint_only'
+        });
+      }
+      const blackcandy = readSessionVaultJson('nocturne-blackcandy-config');
+      if (blackcandy && blackcandy.endpoint) {
+        recordSessionVaultSource('blackcandy', {
+          accessTokenPresent: Boolean(blackcandy.token || (blackcandy.email && blackcandy.password)),
+          accountHint: blackcandy.email || '',
+          lastStatus: (blackcandy.token || (blackcandy.email && blackcandy.password)) ? 'configured' : 'endpoint_only'
+        });
+      }
+    }
+    function renderSessionVaultDiagnostics() {
+      const rowsEl = $('session-vault-diagnostics-rows');
+      const updatedEl = $('session-vault-diagnostics-updated');
+      if (!rowsEl || !sessionVault || typeof library.buildSessionVaultDiagnostics !== 'function') return;
+      syncSessionVaultFromStorage();
+      const rows = library.buildSessionVaultDiagnostics(sessionVault, Date.now());
+      rowsEl.textContent = '';
+      rows.forEach(row => {
+        const item = document.createElement('div');
+        item.setAttribute('role', 'row');
+        item.className = 'grid grid-cols-1 gap-1 rounded-xl border border-white/10 bg-black/20 p-2.5 sm:grid-cols-[1.35fr_1fr_1fr] sm:items-center';
+        const provider = document.createElement('div');
+        provider.className = 'min-w-0';
+        const title = document.createElement('strong');
+        title.className = 'block truncate text-[11px] font-medium text-zinc-100';
+        title.textContent = row.displayName;
+        const hint = document.createElement('span');
+        hint.className = 'block truncate text-[9px] text-zinc-500';
+        hint.textContent = row.accountHint || (row.accessTokenPresent ? 'Đã có thông tin xác thực' : 'Chưa có thông tin xác thực');
+        provider.append(title, hint);
+        const status = document.createElement('div');
+        status.className = 'text-[10px] text-zinc-300';
+        status.textContent = `Trạng thái: ${row.status}`;
+        const expiry = document.createElement('div');
+        expiry.className = 'text-[10px] text-zinc-400 sm:text-right';
+        expiry.textContent = `${row.expiresLabel} · ${row.actionLabel}${row.clockSkewDetected ? ' · lệch giờ' : ''}`;
+        item.append(provider, status, expiry);
+        rowsEl.appendChild(item);
+      });
+      if (updatedEl) updatedEl.textContent = `Cập nhật ${new Date().toLocaleTimeString('vi-VN')} · ${rows.length}/5 nguồn · khởi động lạnh đã kiểm tra`;
+    }
+    window.refreshSessionVaultDiagnostics = renderSessionVaultDiagnostics;
+    if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+      window.addEventListener('storage', event => {
+        if (!event || !event.key || (event.key.indexOf('nocturne-google') === 0) || (event.key.indexOf('nocturne-microsoft') === 0) || (event.key.indexOf('nocturne-subsonic') === 0) || (event.key.indexOf('nocturne-jellyfin') === 0) || (event.key.indexOf('nocturne-blackcandy') === 0)) {
+          if (sessionVault && typeof sessionVault.reloadFromStorage === 'function') sessionVault.reloadFromStorage();
+          renderSessionVaultDiagnostics();
+        }
+      });
+    }
+    syncSessionVaultFromStorage();
 
     // Migrate any old catalog cache that stored an unusable Drive thumbnail
     // URL. Keeping it in memory would render an <img> that Chrome blocks with
@@ -22205,6 +22332,8 @@
       try {
         localStorage.setItem('nocturne-google-token', state.googleToken);
         localStorage.setItem('nocturne-google-token-expires', String(state.googleExpiresAt));
+        recordSessionVaultSource('google', { accessTokenPresent: true, expiresAt: state.googleExpiresAt, lastStatus: 'connected', refreshCapable: true });
+        if (typeof window.refreshSessionVaultDiagnostics === 'function') window.refreshSessionVaultDiagnostics();
       } catch (_) {}
       if (googleOAuthRefreshScheduler) googleOAuthRefreshScheduler.scheduleRefresh(state.googleExpiresAt);
       return state.googleToken;
@@ -22445,6 +22574,8 @@
               try {
                 localStorage.setItem('nocturne-google-token', state.googleToken);
                 localStorage.setItem('nocturne-google-token-expires', String(state.googleExpiresAt));
+                recordSessionVaultSource('google', { accessTokenPresent: true, expiresAt: state.googleExpiresAt, lastStatus: 'connected', refreshCapable: true });
+                if (typeof window.refreshSessionVaultDiagnostics === 'function') window.refreshSessionVaultDiagnostics();
               } catch (_) {}
               if (typeof resetCloudMetadataRetryForSource === 'function') resetCloudMetadataRetryForSource('google');
               if (typeof repopulateCloudMetadataQueue === 'function') repopulateCloudMetadataQueue('google');
@@ -25351,6 +25482,8 @@
         try {
           localStorage.setItem('nocturne-microsoft-token', state.microsoftAccessToken);
           if (state.microsoftExpiresAt) localStorage.setItem('nocturne-microsoft-token-expires', String(state.microsoftExpiresAt));
+          recordSessionVaultSource('microsoft', { accessTokenPresent: true, expiresAt: state.microsoftExpiresAt || null, lastStatus: 'connected', refreshCapable: true });
+          if (typeof window.refreshSessionVaultDiagnostics === 'function') window.refreshSessionVaultDiagnostics();
         } catch (_) {}
         if (typeof resetCloudMetadataRetryForSource === 'function') resetCloudMetadataRetryForSource('onedrive');
         if (typeof repopulateCloudMetadataQueue === 'function') repopulateCloudMetadataQueue('onedrive');
@@ -26891,6 +27024,7 @@
       document.body.classList.add('settings-open');
       if (typeof updateStorageQuotaDisplay === 'function') updateStorageQuotaDisplay();
       if (typeof updateStorageAuditStatus === 'function') updateStorageAuditStatus();
+      if (typeof window !== 'undefined' && typeof window.refreshSessionVaultDiagnostics === 'function') window.refreshSessionVaultDiagnostics();
       if (typeof window !== 'undefined' && typeof window.refreshOtaStatusBadge === 'function') window.refreshOtaStatusBadge();
     }
     async function updateStorageQuotaDisplay() {
@@ -26938,6 +27072,11 @@
         }
       }
     }
+    const refreshSessionVaultButton = $('refresh-session-vault-btn');
+    if (refreshSessionVaultButton) refreshSessionVaultButton.addEventListener('click', () => {
+      if (sessionVault && typeof sessionVault.reloadFromStorage === 'function') sessionVault.reloadFromStorage();
+      if (typeof window.refreshSessionVaultDiagnostics === 'function') window.refreshSessionVaultDiagnostics();
+    });
     function hideSettings() {
       const modal = $('settings-modal');
       try { if (modal.open) modal.close(); } catch (_) {}
@@ -28450,6 +28589,8 @@
       try {
         localStorage.setItem('nocturne-google-token', token);
         localStorage.setItem('nocturne-google-token-expires', String(state.googleExpiresAt));
+        recordSessionVaultSource('google', { accessTokenPresent: true, expiresAt: state.googleExpiresAt, lastStatus: 'connected', refreshCapable: true });
+        if (typeof window.refreshSessionVaultDiagnostics === 'function') window.refreshSessionVaultDiagnostics();
       } catch (_) {}
       if (state._bpPreloadedStream && state._bpPreloadedStream.source === 'google') {
         state._bpPreloadedStream = null;
@@ -28518,6 +28659,8 @@
       try {
         localStorage.setItem('nocturne-microsoft-token', token);
         localStorage.setItem('nocturne-microsoft-token-expires', String(state.microsoftExpiresAt));
+        recordSessionVaultSource('microsoft', { accessTokenPresent: true, expiresAt: state.microsoftExpiresAt, lastStatus: 'connected', refreshCapable: true });
+        if (typeof window.refreshSessionVaultDiagnostics === 'function') window.refreshSessionVaultDiagnostics();
       } catch (_) {}
       if (state._bpPreloadedStream && state._bpPreloadedStream.source === 'onedrive') {
         state._bpPreloadedStream = null;
@@ -28782,6 +28925,8 @@
           statusEl.textContent = `Đã kết nối (${newTracks.length} bài)`;
           statusEl.className = 'text-[10px] text-emerald-400';
         }
+        recordSessionVaultSource('subsonic', { accessTokenPresent: true, accountHint: user, lastStatus: 'connected' });
+        if (typeof window.refreshSessionVaultDiagnostics === 'function') window.refreshSessionVaultDiagnostics();
         toast(`Kết nối Subsonic thành công: đã nạp ${newTracks.length} bài`);
 
         updateMetadataFilters();
@@ -28903,6 +29048,8 @@
           statusEl.textContent = `Đã kết nối (${newTracks.length} bài)`;
           statusEl.className = 'text-[10px] text-emerald-400';
         }
+        recordSessionVaultSource('jellyfin', { accessTokenPresent: true, accountHint: userId, lastStatus: 'connected' });
+        if (typeof window.refreshSessionVaultDiagnostics === 'function') window.refreshSessionVaultDiagnostics();
         toast(`Kết nối Jellyfin thành công: đã nạp ${newTracks.length} bài`);
 
         updateMetadataFilters();
@@ -29128,6 +29275,8 @@
           statusEl.textContent = `Đã kết nối (${newTracks.length} bài)`;
           statusEl.className = 'text-[10px] text-emerald-400';
         }
+        recordSessionVaultSource('blackcandy', { accessTokenPresent: Boolean(token || (email && password)), accountHint: email, lastStatus: 'connected' });
+        if (typeof window.refreshSessionVaultDiagnostics === 'function') window.refreshSessionVaultDiagnostics();
         toast(`Kết nối Black Candy thành công: đã nạp ${newTracks.length} bài`);
 
         updateMetadataFilters();
