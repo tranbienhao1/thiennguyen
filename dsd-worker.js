@@ -189,12 +189,12 @@ function parseDffHeader(view) {
   if(view.byteLength<16||text(view,0,4)!=='FRM8'||text(view,12,4)!=='DSD ') throw Error('Header DSDIFF không hợp lệ.');
   return {rootEnd:u64(view,4,false)+12};
 }
-async function parseDff(file,view) {
+async function parseDff(file,view,allowPartial=false) {
   const {rootEnd}=parseDffHeader(view);
-  if(rootEnd>file.size) throw Error('Header DSDIFF khai báo kích thước lớn hơn file.');
+  if(rootEnd>file.size&&!allowPartial) throw Error('Header DSDIFF khai báo kích thước lớn hơn file.');
   let rate=0,channels=0,compression='',dataOffset=0,dataSize=0,offset=16;
   while(offset+12<=rootEnd) {
-    if(offset+12>file.size) throw Error('Header DSDIFF bị cắt.');
+    if(offset+12>file.size) throw Error(allowPartial?'DSD prefix chưa chứa đủ header DSDIFF.':'Header DSDIFF bị cắt.');
     const headBuf=await file.slice(offset,offset+12).arrayBuffer();
     if(headBuf.byteLength!==12) throw Error('Header DSDIFF bị cắt.');
     const head=new DataView(headBuf);
@@ -222,16 +222,16 @@ async function parseDff(file,view) {
   if(!rate||!channels) throw Error('Thiếu FS/CHNL trong DSDIFF.');
   if(!dataOffset&&compression==='') throw Error('Không tìm thấy chunk DSD/DST trong DSDIFF.');
   if(compression&&compression!=='DSD ') throw Error(`DFF dùng nén ${compression.trim()} (DST chưa hỗ trợ).`);
-  if(dataOffset+dataSize>file.size||dataOffset+dataSize>rootEnd) throw Error('Chunk DSD DFF bị cắt hoặc vượt quá kích thước file.');
-  return {kind:'dff',rate,channels,dataOffset,dataSize,lsb:false};
+  if((dataOffset+dataSize>file.size&&!allowPartial)||dataOffset+dataSize>rootEnd) throw Error('Chunk DSD DFF bị cắt hoặc vượt quá kích thước file.');
+  return {kind:'dff',rate,channels,dataOffset,dataSize,lsb:false,partial:Boolean(allowPartial&&dataOffset+dataSize>file.size)};
 }
-async function run({file,format,targetRate=DEFAULT_TARGET_RATE,bitDepth=16}) {
+async function run({file,format,targetRate=DEFAULT_TARGET_RATE,bitDepth=16,partial=false,firstSliceOnly=false}) {
   const startedAt = nowMs();
   if(!file) throw Error('Không nhận được file DSD.');
   targetRate=Number(targetRate); bitDepth=Number(bitDepth);
   if(!SUPPORTED_TARGET_RATES.includes(targetRate)) throw Error('PCM chỉ hỗ trợ 44.1/88.2/176.4 hoặc 48/96/192 kHz.');
   if(![16,24].includes(bitDepth)) throw Error('PCM chỉ hỗ trợ 16-bit hoặc 24-bit.');
-  const info=format==='dsf'?await parseDsf(file):await parseDff(file,new DataView(await file.slice(0,Math.min(file.size,64*1024)).arrayBuffer()));
+  const info=format==='dsf'?await parseDsf(file):await parseDff(file,new DataView(await file.slice(0,Math.min(file.size,64*1024)).arrayBuffer()),partial);
   const sourceInfo=dsdSourceInfo(info.rate);
   if(!sourceInfo) throw Error(`Tốc độ DSD nguồn ${info.rate} Hz chưa được hỗ trợ; hỗ trợ DSD32–DSD512 trong họ 44.1/48 kHz.`);
   const {baseRate:sourceBaseRate,multiplier:dsdMultiplier}=sourceInfo;
@@ -321,7 +321,9 @@ async function run({file,format,targetRate=DEFAULT_TARGET_RATE,bitDepth=16}) {
         processed=Math.min(info.dataSize,block*info.blockSize*info.channels+(sub+length)*info.channels);
         self.postMessage({type:'progress',progress:Math.min(.99,processed/info.dataSize)});
         sub+=length;
+        if(firstSliceOnly&&firstSliceSent) break;
       }
+      if(firstSliceOnly&&firstSliceSent) break;
     }
   } else {
     if(info.dataSize%info.channels) throw Error('Kích thước DFF không chia hết cho số kênh.');
@@ -332,7 +334,9 @@ async function run({file,format,targetRate=DEFAULT_TARGET_RATE,bitDepth=16}) {
     // thu nhỏ, nhanh thì giữ tối đa) nên `offset += groupBytes` cũ tiến
     // sai — lát thu nhỏ thì đọc lặp lại đuôi lát trước (thừa khung PCM,
     // DFF DSD256 2,5 giây ra 2,58 giây), lát tăng thì bỏ qua dữ liệu.
-    for(let offset=0;offset<info.dataSize;) {
+    const availableDataBytes=Math.max(0,Math.min(info.dataSize,file.size-info.dataOffset));
+    const decodeDataSize=partial?availableDataBytes:info.dataSize;
+    for(let offset=0;offset<decodeDataSize;) {
       if(self.cancelled) return;
       const length=Math.min(groupBytes,info.dataSize-offset);
       const raw=new Uint8Array(await file.slice(info.dataOffset+offset,info.dataOffset+offset+length).arrayBuffer());
@@ -348,7 +352,13 @@ async function run({file,format,targetRate=DEFAULT_TARGET_RATE,bitDepth=16}) {
       processed+=raw.length;
       offset+=length;
       self.postMessage({type:'progress',progress:Math.min(.99,processed/info.dataSize)});
+      if(firstSliceOnly&&firstSliceSent) break;
     }
+  }
+  if(firstSliceOnly) {
+    if(!firstSliceSent) throw Error('DSD prefix chưa đủ dữ liệu cho lát PCM đầu.');
+    self.postMessage({type:'prefix-done'});
+    return;
   }
   if(!outputBytes)throw Error('Không giải mã được mẫu DSD.');
   if(outputBytes>0xffffffff-36)throw Error('WAV PCM sau chuyển đổi vượt 4 GB.');

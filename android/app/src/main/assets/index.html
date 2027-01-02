@@ -16650,8 +16650,7 @@
                 tx.onerror = () => resolve();
                 tx.onabort = () => resolve();
               } catch (_) { resolve(); }
-          
-});
+            });
           } catch (_) {}
         };
 
@@ -21226,6 +21225,51 @@
           if (dsdFullResolve) dsdFullResolve();
           return;
         }
+        // Google Drive DSD uses a bounded prefix for fast time-to-first-audio.
+        // Decode that prefix in a short-lived worker, then wait for the full
+        // download before starting the normal full-file worker below.
+        if (track._dsdPartial && track._dsdFullFilePromise) {
+          const prefixWorker = new Worker(new URL('dsd-worker.js', dsdWorkerBaseUrl));
+          state.dsdWorker = prefixWorker;
+          state.dsdTrackId = track.id;
+          let prefixFinished = false;
+          const finishPrefixWorker = () => {
+            if (prefixFinished) return;
+            prefixFinished = true;
+            if (state.dsdWorker === prefixWorker) state.dsdWorker = null;
+            try { prefixWorker.postMessage({type:'cancel'}); } catch (_) {}
+            try { prefixWorker.terminate(); } catch (_) {}
+          };
+          await new Promise(resolve => {
+            const resolvePrefix = () => { finishPrefixWorker(); resolve(); };
+            prefixWorker.onmessage = async event => {
+              const message = event.data || {};
+              if (generation !== state.playGeneration) { resolvePrefix(); return; }
+              if (message.type === 'first-slice') {
+                cacheFirstSlice(track, message.blob, track.size, library.DSD_FIRST_SLICE_CACHE_MAX_BYTES, {dsdRate: state.dsdOutputRate, dsdDepth: state.dsdOutputDepth});
+                if (state.dsdUrl || skipDsdFirstSliceForCue || dsdSliceUrl) { resolvePrefix(); return; }
+                if (!track.isCue) track.duration = message.duration;
+                track.dsdFirstSliceMs = message.sliceDecodeMs;
+                try {
+                  dsdSliceUrl = await playDsdFirstSlice(track, message.blob, generation, playRequestedAt);
+                } catch (error) {
+                  console.debug('DSD prefix first-slice playback unavailable, full decode will continue:', error.message || error);
+                }
+                resolvePrefix();
+                return;
+              }
+              if (message.type === 'prefix-done' || message.type === 'error') resolvePrefix();
+            };
+            prefixWorker.onerror = resolvePrefix;
+            prefixWorker.postMessage({file:track.file, format:track.format.toLowerCase(), targetRate:state.dsdOutputRate, bitDepth:state.dsdOutputDepth, partial:true, firstSliceOnly:true});
+          });
+          if (generation !== state.playGeneration) return;
+          const fullFile = await track._dsdFullFilePromise;
+          if (generation !== state.playGeneration) return;
+          track.file = fullFile;
+          track._dsdPartial = false;
+          track._dsdFullFilePromise = null;
+        }
         // Pha A — phát DSD từ lát PCM đầu (~2 giây) ngay khi worker gửi,
         // deck phát lát đó trong khi worker giải mã tiếp; đặt cờ lát đầu +
         // fullAudioPromise để guard 'ended'/'error' sẵn có không chuyển bài
@@ -24908,13 +24952,59 @@
         if (track._dsdFetchAbort === dsdController) track._dsdFetchAbort = null;
       }
     }
+    async function fetchGoogleDsdPrefix(track, url, options) {
+      // DFF/DSF files can be hundreds of megabytes. Download only a bounded
+      // prefix for the first PCM slice, while the complete file downloads in
+      // parallel for the seamless worker hand-off below.
+      const prefixBytes = 32 * 1024 * 1024;
+      const headers = Object.assign({}, (options && options.headers) || {}, {Range:`bytes=0-${prefixBytes - 1}`});
+      const response = typeof fetchWithTimeout === 'function'
+        ? await fetchWithTimeout(url, Object.assign({}, options || {}, {headers}), 45000)
+        : await fetch(url, Object.assign({}, options || {}, {headers}));
+      if (!response || !response.ok) {
+        const error = new Error(`Google Drive DSD prefix request failed (${response ? response.status : 'no response'})`);
+        if (response) error.status = response.status;
+        throw error;
+      }
+      const blob = await response.blob();
+      if (!blob || blob.size < 16) throw new Error('Google Drive returned an empty DSD prefix.');
+      const fileName = track.name || `${track.title || 'audio'}.${String(track.format || 'dff').toLowerCase()}`;
+      const file = new File([blob], fileName, {type:blob.type || 'application/octet-stream'});
+      const fullSize = Number(track.size) || 0;
+      const complete = (response.status === 200 && (!fullSize || blob.size >= fullSize)) || (fullSize > 0 && blob.size >= fullSize);
+      return {file, complete};
+    }
     async function loadGoogleAudio(fileId) {
       const token = await ensureGoogleToken();
       const track = state.tracks.find(item => item.remoteId === fileId && item.source === 'google');
       if (!track) throw new Error('Không tìm thấy bài hát trong thư viện.');
       if (track.targetRemoteId && track.targetRemoteId !== fileId) fileId = track.targetRemoteId;
       const url = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`;
-      if (isDsdFormat(track.format)) { await fetchCloudFile(track, url, {headers:{Authorization:`Bearer ${token}`}}, 'Google Drive'); return track.file; }
+      if (isDsdFormat(track.format)) {
+        const options = {headers:{Authorization:`Bearer ${token}`}};
+        if (!track.file && !track._dsdPartial && !track._dsdFullFilePromise) {
+          try {
+            const prefix = await fetchGoogleDsdPrefix(track, url, options);
+            if (!prefix.complete) {
+              track.file = prefix.file;
+              track._dsdPartial = true;
+              track._dsdFullFilePromise = fetchCloudFile(track, url, options, 'Google Drive').then(file => {
+                track._dsdPartial = false;
+                return file;
+              });
+              return track.file;
+            }
+            track.file = prefix.file;
+            track._dsdPartial = false;
+            return track.file;
+          } catch (prefixError) {
+            console.debug('DSD prefix unavailable, downloading the complete Google Drive file:', prefixError.message || prefixError);
+          }
+        }
+        if (track._dsdFullFilePromise) return track._dsdPartial ? track.file : track._dsdFullFilePromise;
+        await fetchCloudFile(track, url, options, 'Google Drive');
+        return track.file;
+      }
       await fetchCloudTrack(track, url, {headers:{Authorization:`Bearer ${token}`}}, 'Google Drive');
     }
 
@@ -29115,8 +29205,7 @@
             while (cap > 250) {
               try {
                 localStorage.setItem('nocturne-fiio-catalog', JSON.stringify(leanList.slice(0, cap)));
-             
- console.warn('FiiO catalog trimmed to ' + cap + ' tracks to fit localStorage quota.');
+                console.warn('FiiO catalog trimmed to ' + cap + ' tracks to fit localStorage quota.');
                 return;
               } catch (_) {
                 cap = Math.floor(cap * 0.75);
@@ -35128,8 +35217,7 @@
     try {
       const savedLbToken = localStorage.getItem('nocturne-listenbrainz-token');
       if (savedLbToken) {
-        if ($('listenbrainz-token')) $('listenbrainz-token').valu
-= savedLbToken;
+        if ($('listenbrainz-token')) $('listenbrainz-token').value = savedLbToken;
         if ($('listenbrainz-state')) {
           $('listenbrainz-state').textContent = 'Đã kích hoạt';
           $('listenbrainz-state').className = 'text-[10px] text-emerald-400';
@@ -37607,4 +37695,3 @@
 <div id="long-track-resume-pill" class="hidden fixed bottom-24 right-5 z-50 flex items-center gap-2 rounded-full border border-violet-400/40 bg-zinc-950/90 px-3.5 py-2 text-xs text-violet-100 shadow-xl backdrop-blur-md"><button id="long-track-resume-action" type="button" class="font-medium hover:text-violet-300 transition">⏩ Tiếp tục</button><button id="long-track-resume-dismiss" type="button" class="text-zinc-400 hover:text-white transition" aria-label="Đóng">✕</button></div>
 </body>
 </html>
-
