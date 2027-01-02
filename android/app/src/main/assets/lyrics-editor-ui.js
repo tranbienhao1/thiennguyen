@@ -1247,7 +1247,12 @@
     const normalizeBtn = document.getElementById('lyrics-editor-duration-normalize-btn');
     if (!warning || !text) return null;
 
-    const result = evaluateLyricsDurationAlignment(editorState.metadata, audioDurationMs);
+    const requestedDurationMs = Number(audioDurationMs);
+    const metadataDurationMs = Number(editorState.metadata && editorState.metadata.duration_ms);
+    const effectiveDurationMs = requestedDurationMs > 0
+      ? requestedDurationMs
+      : (metadataDurationMs > 0 ? metadataDurationMs : audioDurationMs);
+    const result = evaluateLyricsDurationAlignment(editorState.metadata, effectiveDurationMs);
     warning.dataset.status = result.status;
     text.textContent = result.message;
     const visible = result.status !== 'missing';
