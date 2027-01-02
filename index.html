@@ -4773,6 +4773,33 @@
       ? library.createMultiProviderSessionVault(typeof localStorage !== 'undefined' ? localStorage : null)
       : null;
     state.sessionVault = sessionVault;
+    const sessionVaultRefreshCoordinator = (typeof library !== 'undefined' && library && typeof library.createSessionVaultRefreshCoordinator === 'function')
+      ? library.createSessionVaultRefreshCoordinator(typeof localStorage !== 'undefined' ? localStorage : null)
+      : null;
+    state.sessionVaultRefreshCoordinator = sessionVaultRefreshCoordinator;
+    async function waitForSessionVaultRefreshLease(provider, timeoutMs = 5000) {
+      if (!sessionVaultRefreshCoordinator || typeof sessionVaultRefreshCoordinator.isHeldByOther !== 'function') return false;
+      const deadline = Date.now() + Math.max(250, Number(timeoutMs) || 5000);
+      while (sessionVaultRefreshCoordinator.isHeldByOther(provider) && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      if (sessionVault && typeof sessionVault.reloadFromStorage === 'function') sessionVault.reloadFromStorage();
+      return !sessionVaultRefreshCoordinator.isHeldByOther(provider);
+    }
+    async function runSessionVaultRefresh(provider, refreshFn, fallbackFn) {
+      if (!sessionVaultRefreshCoordinator || typeof sessionVaultRefreshCoordinator.tryAcquire !== 'function') return refreshFn();
+      const lease = sessionVaultRefreshCoordinator.tryAcquire(provider);
+      if (!lease.acquired) {
+        await waitForSessionVaultRefreshLease(provider);
+        if (typeof syncSessionVaultFromStorage === 'function') syncSessionVaultFromStorage();
+        return typeof fallbackFn === 'function' ? fallbackFn() : null;
+      }
+      try {
+        return await refreshFn();
+      } finally {
+        sessionVaultRefreshCoordinator.release(provider);
+      }
+    }
     function readSessionVaultJson(key) {
       try {
         const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(key) : null;
@@ -4794,6 +4821,10 @@
       const googleAccount = readSessionVaultJson('nocturne-google-account-profile') || readSessionVaultJson('nocturne-google-account');
       const googleWorkerSession = String(localStorage.getItem('nocturne-google-worker-session') || '').trim();
       const googleConfig = typeof library.parseCloudConfig === 'function' ? library.parseCloudConfig(localStorage.getItem('nocturne-google')) : {};
+      if (googleToken && googleExpiresAt > Date.now()) {
+        state.googleToken = googleToken;
+        state.googleExpiresAt = googleExpiresAt;
+      }
       if (googleToken || googleWorkerSession || googleConfig.clientId) {
         recordSessionVaultSource('google', {
           accessTokenPresent: Boolean(googleToken),
@@ -4808,6 +4839,10 @@
       const microsoftExpiresAt = Number(localStorage.getItem('nocturne-microsoft-token-expires')) || null;
       const microsoftAccount = readSessionVaultJson('nocturne-microsoft-account');
       const microsoftConfig = typeof library.parseCloudConfig === 'function' ? library.parseCloudConfig(localStorage.getItem('nocturne-microsoft')) : {};
+      if (microsoftToken && microsoftExpiresAt > Date.now()) {
+        state.microsoftAccessToken = microsoftToken;
+        state.microsoftExpiresAt = microsoftExpiresAt;
+      }
       if (microsoftToken || microsoftConfig.clientId) {
         recordSessionVaultSource('microsoft', {
           accessTokenPresent: Boolean(microsoftToken),
@@ -4878,6 +4913,12 @@
     if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
       window.addEventListener('storage', event => {
         if (!event || !event.key || (event.key.indexOf('nocturne-google') === 0) || (event.key.indexOf('nocturne-microsoft') === 0) || (event.key.indexOf('nocturne-subsonic') === 0) || (event.key.indexOf('nocturne-jellyfin') === 0) || (event.key.indexOf('nocturne-blackcandy') === 0)) {
+          if (sessionVault && typeof sessionVault.reloadFromStorage === 'function') sessionVault.reloadFromStorage();
+          renderSessionVaultDiagnostics();
+        }
+      });
+      window.addEventListener('storage', event => {
+        if (sessionVaultRefreshCoordinator && sessionVaultRefreshCoordinator.handleStorageEvent(event)) {
           if (sessionVault && typeof sessionVault.reloadFromStorage === 'function') sessionVault.reloadFromStorage();
           renderSessionVaultDiagnostics();
         }
@@ -22541,8 +22582,17 @@
           leadTimeMs: 300000,
           refreshFn: async () => {
             if (!(window.google && window.google.accounts && window.google.accounts.oauth2) || !window.isSecureContext) return null;
-            await requestGoogleToken({ prompt: '', timeoutMs: 9000 });
-            return { accessToken: state.googleToken, expiresAt: state.googleExpiresAt };
+            const refreshFn = async () => {
+              await requestGoogleToken({ prompt: '', timeoutMs: 9000 });
+              return { accessToken: state.googleToken, expiresAt: state.googleExpiresAt };
+            };
+            const fallbackFn = () => (state.googleToken && state.googleExpiresAt > Date.now() + 5000)
+              ? { accessToken: state.googleToken, expiresAt: state.googleExpiresAt }
+              : null;
+            if (typeof runSessionVaultRefresh === 'function') {
+              return runSessionVaultRefresh('google', refreshFn, fallbackFn);
+            }
+            return refreshFn();
           }
         })
       : null;
@@ -25436,8 +25486,17 @@
               await ensureMicrosoftMsalClient().catch(() => null);
             }
             if (!state.msal || !state.msAccount) return null;
-            const token = await getMicrosoftToken(false);
-            return { accessToken: token, expiresAt: state.microsoftExpiresAt || 0 };
+            const refreshFn = async () => {
+              const token = await getMicrosoftToken(false);
+              return { accessToken: token, expiresAt: state.microsoftExpiresAt || 0 };
+            };
+            const fallbackFn = () => (state.microsoftAccessToken && state.microsoftExpiresAt > Date.now() + 5000)
+              ? { accessToken: state.microsoftAccessToken, expiresAt: state.microsoftExpiresAt }
+              : null;
+            if (typeof runSessionVaultRefresh === 'function') {
+              return runSessionVaultRefresh('microsoft', refreshFn, fallbackFn);
+            }
+            return refreshFn();
           }
         })
       : null;
