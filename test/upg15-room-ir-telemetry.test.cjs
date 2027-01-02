@@ -113,5 +113,10 @@ test('UPG-15: Room Acoustics UI contains all four real IR telemetry fields and r
   assert.match(update, /sampleRate/);
   assert.match(update, /earlyReflectionDelayMs/);
   assert.match(update, /gainCompensation/);
+  const handlerStart = html.indexOf("const roomSelect = $('room-acoustics-select');");
+  const handlerEnd = html.indexOf('const roomWetInput =', handlerStart);
+  const handler = html.slice(handlerStart, handlerEnd);
+  assert.match(handler, /const selectedProfile = event\.target\.value/);
+  assert.match(handler, /applyRoomAcoustics\(selectedProfile,/);
 });
 

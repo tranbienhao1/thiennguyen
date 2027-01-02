@@ -35139,8 +35139,9 @@
     const roomSelect = $('room-acoustics-select');
     if (roomSelect) {
       roomSelect.addEventListener('change', event => {
+        const selectedProfile = event.target.value;
         if (!state.context) setupAudio();
-        applyRoomAcoustics(event.target.value, state.roomAcousticWet);
+        applyRoomAcoustics(selectedProfile, state.roomAcousticWet);
       });
     }
     const roomWetInput = $('room-acoustics-wet');
