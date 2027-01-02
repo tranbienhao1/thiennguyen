@@ -262,7 +262,7 @@ test('3. Google Drive sibling cover art discovery preserves parents & GOOGLE_DRI
       };
     },
     fetch: async (url) => {
-      if (url.includes('lh3.googleusercontent.com/cover=s512')) {
+      if (url.includes('/files/img-cover?alt=media')) {
         return { ok: true, async blob() { return { size: 123, type: 'image/jpeg', _url: url }; } };
       }
       if (url.includes('/files/img-2?alt=media')) {
@@ -303,7 +303,7 @@ test('3. Google Drive sibling cover art discovery preserves parents & GOOGLE_DRI
   const count = await sandbox.window.__test.discoverGoogleDriveFolderArtwork([g1, g2, g3, gExisting]);
   assert.equal(count, 3, 'Must assign folder artwork to all 3 coverless Drive tracks across both folders');
   assert.equal(driveCalls.length, 1, 'Should batch both parent IDs into a single Drive API query');
-  assert.ok(decodeURIComponent(g1.cover).includes('lh3.googleusercontent.com/cover=s512'), 'Cover.JPG must outrank back.jpg and upgrade thumbnailLink to =s512');
+  assert.ok(decodeURIComponent(g1.cover).includes('/files/img-cover?alt=media'), 'Cover.JPG must outrank back.jpg and use the authenticated Drive media fallback instead of a raw thumbnail URL');
   assert.equal(g2.cover, g1.cover);
   assert.ok(decodeURIComponent(g3.cover).includes('img-2?alt=media'), 'Must fall back to Drive alt=media with Bearer token when thumbnailLink is empty');
   assert.equal(gExisting.cover, 'data:image/jpeg;base64,EXISTING', 'Must never overwrite an existing embedded cover');
@@ -412,3 +412,4 @@ test('5. Version v3.9.33+ / versionCode 87+ sync & zero Chromium 74 ES2020+ synt
     assert.ok(!/\bcatch\s*\{/.test(stripped), `${rel} must not use ES2019 optional catch binding (catch {})`);
   }
 });
+
