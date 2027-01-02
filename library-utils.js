@@ -30072,6 +30072,7 @@
         convolverState.activeProfile = 'bypass';
         convolverState.bufferSampleRate = null;
         convolverState._impulseSignature = 'bypass';
+        convolverState.lastImpulseMeta = null;
       }
       return {
         valid: true,
@@ -30080,7 +30081,8 @@
         recreatedNode,
         reason: null,
         targetSampleRate,
-        bufferSampleRate: null
+        bufferSampleRate: null,
+        lastImpulseMeta: null
       };
     }
 
@@ -30109,13 +30111,15 @@
         length: existingBuffer.length,
         durationSec: existingBuffer.length / targetSampleRate,
         rt60Sec: spec.rt60Sec,
-        audioBuffer: existingBuffer
+        audioBuffer: existingBuffer,
+        lastImpulseMeta: isWrapperState ? (convolverState.lastImpulseMeta || null) : null
       };
     }
 
     const irData = synthesizeSampleRateInvariantImpulseResponse(effectivePreset, targetSampleRate, prngSeed);
     if (!irData) {
       convolverNode.buffer = null;
+      if (isWrapperState) convolverState.lastImpulseMeta = null;
       return {
         valid: true,
         bypassed: true,
@@ -30123,9 +30127,17 @@
         recreatedNode,
         reason: null,
         targetSampleRate,
-        bufferSampleRate: null
+        bufferSampleRate: null,
+        lastImpulseMeta: null
       };
     }
+
+    const earlyReflectionDelayMs = Array.isArray(irData.earlyReflections) && irData.earlyReflections.length
+      ? irData.earlyReflections.reduce((min, reflection) => {
+        const tapMs = Number(reflection && reflection.tapMs);
+        return Number.isFinite(tapMs) ? Math.min(min, tapMs) : min;
+      }, Infinity)
+      : null;
 
     let audioBuffer = null;
     if (typeof activeContext.createBuffer === 'function') {
@@ -30231,8 +30243,11 @@
         profileId: spec.id,
         sampleRate: targetSampleRate,
         length: irData.length,
+        frames: irData.frames || irData.length,
         durationSec: irData.durationSec,
-        rt60Sec: irData.rt60Sec
+        rt60Sec: irData.rt60Sec,
+        earlyReflectionDelayMs: Number.isFinite(earlyReflectionDelayMs) ? earlyReflectionDelayMs : null,
+        gainCompensation: Number.isFinite(Number(irData.gainCompensation)) ? Number(irData.gainCompensation) : null
       };
     } else {
       convolverNode._impulseSignature = signature;
@@ -30252,6 +30267,7 @@
       rt60Sec: irData.rt60Sec,
       crossfaded,
       crossfadeMs: crossfaded ? crossfadeMs : 0,
+      lastImpulseMeta: isWrapperState ? convolverState.lastImpulseMeta : null,
       audioBuffer,
       irData
     };
