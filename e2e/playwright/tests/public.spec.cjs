@@ -61,10 +61,18 @@ test.describe('public web real-browser smoke', () => {
     const tailwindResponsePromise = page.waitForResponse(response =>
       response.url().includes('cdn.tailwindcss.com/3.4.17')
     );
+    const iconResponsePromise = page.waitForResponse(response =>
+      response.url().endsWith('/icons/icon.svg')
+    );
     await page.goto('./?e2e=search', { waitUntil: 'domcontentloaded' });
-    const [gisResponse, tailwindResponse] = await Promise.all([gisResponsePromise, tailwindResponsePromise]);
+    const [gisResponse, tailwindResponse, iconResponse] = await Promise.all([
+      gisResponsePromise,
+      tailwindResponsePromise,
+      iconResponsePromise
+    ]);
     expect(gisResponse.ok(), 'Google Identity Services must load before the reload check').toBeTruthy();
     expect(tailwindResponse.ok(), 'Tailwind fallback must load before the reload check').toBeTruthy();
+    expect(iconResponse.ok(), 'favicon must load before the reload check').toBeTruthy();
     const search = page.locator('#search:visible, #search-mobile:visible').first();
     await assertUsable(search, 'library search');
     const query = '<jazz & vocal> "night"';
@@ -162,4 +170,3 @@ test.describe('public web real-browser smoke', () => {
     expect(evidence.pageErrors, 'offline pageerror').toEqual([]);
   });
 });
-
