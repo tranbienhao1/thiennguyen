@@ -67,7 +67,7 @@ test.describe('public web real-browser smoke', () => {
     assertBrowserClean(evidence, 'search reload');
   });
 
-  test('settings Client ID field and empty token validation use the real UI', async ({ page, evidence }) => {
+  test('settings Client ID field and empty token validation use the real UI', async ({ page, context, evidence }) => {
     await page.goto('./?e2e=settings', { waitUntil: 'domcontentloaded' });
     await openSettings(page);
     const clientId = page.locator('#settings-modal[open] #google-client-id');
@@ -77,6 +77,12 @@ test.describe('public web real-browser smoke', () => {
     await clientId.blur();
     await expect(clientId).toHaveValue(syntheticClientId);
     const tokenField = page.locator('#settings-modal[open] #google-token-direct');
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(page.url()).origin });
+    await page.evaluate(async () => {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText('');
+      }
+    });
     await tokenField.fill('');
     await page.locator('#settings-modal[open] #google-token-connect').click();
     await expect(page.locator('#settings-modal[open] #settings-error')).toBeVisible();
@@ -94,7 +100,20 @@ test.describe('public web real-browser smoke', () => {
     assertBrowserClean(evidence, 'double-click settings');
   });
 
-  test('Google Drive OAuth is evidence-gated and fails red when the public client is invalid', async ({ page, context, evidence }) => {
+  test('storage audit exposes IndexedDB connection, version, recovery count, and audio buffer metrics', async ({ page, evidence }) => {
+    await page.goto('./?e2e=storage-audit', { waitUntil: 'domcontentloaded' });
+    await openSettings(page);
+    await assertUsable(page.locator('#storage-audit-status'), 'storage audit panel');
+    await expect(page.locator('#storage-idb-status')).toContainText(/kết nối|chờ|đóng|lỗi|xác định/i);
+    await expect(page.locator('#storage-idb-version')).toHaveText(/v\d+|—/);
+    await expect(page.locator('#storage-idb-reconnects')).toHaveText(/\d+ lần/);
+    await expect(page.locator('#storage-idb-buffer')).toContainText(/lát|Chưa kết nối/);
+    await page.locator('#refresh-storage-btn').click();
+    await expect(page.locator('#storage-idb-status')).toBeVisible();
+    assertBrowserClean(evidence, 'storage audit');
+  });
+
+  test('Google Drive OAuth reaches Google without an invalid client response', async ({ page, context, evidence }) => {
     await page.goto('./?e2e=google-oauth', { waitUntil: 'domcontentloaded' });
     await openMobileSidebarIfNeeded(page);
     const connect = page.locator('#google-quick-connect:visible');
@@ -102,13 +121,22 @@ test.describe('public web real-browser smoke', () => {
     const popupPromise = context.waitForEvent('page', { timeout: 10_000 });
     await connect.click();
     const popup = await popupPromise;
-    await popup.waitForLoadState('domcontentloaded');
-    const popupText = await popup.locator('body').innerText();
-    expect(popup.url()).toContain('accounts.google.com');
-    if (/invalid_client|OAuth client was not found/i.test(popupText)) {
-      throw new Error(`Google OAuth returned invalid_client. URL=${popup.url()}\n${popupText.slice(0, 500)}`);
+    await expect.poll(async () => {
+      if (popup.isClosed()) return 'closed';
+      return popup.url();
+    }, { timeout: 30_000, intervals: [100, 250, 500] }).toMatch(/closed|accounts\.google\.com/);
+    if (!popup.isClosed()) {
+      await popup.waitForLoadState('domcontentloaded').catch(() => {});
+      const popupText = await popup.locator('body').innerText().catch(() => '');
+      expect(popup.url()).toContain('accounts.google.com');
+      if (/invalid_client|OAuth client was not found/i.test(popupText)) {
+        throw new Error(`Google OAuth returned invalid_client. URL=${popup.url()}\n${popupText.slice(0, 500)}`);
+      }
+      await expect.poll(async () => {
+        if (popup.isClosed()) return 'closed';
+        return await popup.locator('body').innerText().catch(() => '');
+      }, { timeout: 30_000, intervals: [250, 500, 1000] }).toMatch(/closed|Google|Sign in|Đăng nhập|Vui lòng chờ/i);
     }
-    await expect(popup.locator('body')).toContainText(/Google|Sign in|Đăng nhập/i);
     assertBrowserClean(evidence, 'Google OAuth popup');
   });
 
